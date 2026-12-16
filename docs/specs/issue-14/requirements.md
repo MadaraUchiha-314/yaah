@@ -18,16 +18,19 @@ overrides: {}
 
 An operator opens Cloudflare's **Create an app → Connect GitHub** screen, picks the
 `yaah` repository, and gets one Cloudflare Worker that serves both the web chat and the
-yaah harness behind it, on one origin. The only thing the operator adds is a model API
-key as a Worker secret (and, by default, an access token — see Requirement 5).
+yaah harness behind it, on one origin. The operator adds nothing: the Cloudflare
+account holds no credential. Each user configures yaah in the web app — the same
+options as `~/.yaah/config.toml`, their own provider URLs and their own keys — and the
+browser keeps that configuration.
 
 Today yaah runs as a Node/Bun process (Express listener, SQLite file) or as a static
 browser build with no server. Neither fits Workers. This work item adds a third build,
 for Workers, that keeps tasks across Worker restarts.
 
 Read closely: **Requirement 1** (zero-config deploy from the dashboard),
-**Requirement 3** (tasks survive), and **Requirement 5 with the Security
-considerations** — a Worker URL is public, and today's API has no authentication.
+**Requirement 3** (tasks survive), and **Requirements 5 and 6 with the Security
+considerations** — a Worker URL is public, every user's key passes through it, and
+today's API has no authentication.
 
 ```mermaid
 flowchart LR
@@ -39,9 +42,9 @@ flowchart LR
     S[("Durable storage: tasks, conversations")]
     API --> S
   end
-  B[Browser] --> A
-  B -- "A2A, same origin" --> API
-  API -- "secret key" --> M[Model provider]
+  B["Browser: web chat + user's config and keys"] --> A
+  B -- "A2A + user's config, same origin" --> API
+  API -- "user's key, per request" --> M[Model provider the user chose]
 ```
 
 ## Introduction
@@ -55,6 +58,10 @@ flowchart LR
 A [follow-up comment](https://github.com/MadaraUchiha-314/yaah/issues/14#issuecomment-7760655511)
 adds the acceptance bar: selecting the `yaah` GitHub repository in Cloudflare's
 "Create an app" screen (Connect GitHub) should make everything work automatically.
+A [review comment on PR #15](https://github.com/MadaraUchiha-314/yaah/pull/15#discussion_r4941495145)
+sets the configuration model: the user configures every option from the web app, as
+they would in `~/.yaah/config.toml`, including their own URLs and tokens, and yaah
+stores no default token in the Cloudflare account.
 
 What exists today and is reused:
 
@@ -79,7 +86,7 @@ have to learn the build or edit files to try yaah on Cloudflare.
 1. The repository SHALL carry, at its root, the Cloudflare Workers configuration that
    Workers Builds reads, so that the flow's default build and deploy commands produce a
    working Worker without the operator changing any build setting other than the
-   Worker's name if Cloudflare asks for it.
+   Worker's name if Cloudflare asks for it, and without setting any secret.
 2. WHEN Workers Builds builds the repository THEN the build SHALL install dependencies
    from the lockfile, build the web chat and the Worker, and deploy one Worker.
 3. IF the build includes a plugin that needs Node or Bun and is not available on the
@@ -89,7 +96,7 @@ have to learn the build or edit files to try yaah on Cloudflare.
    able to redeploy from it with the same configuration (no step that only works on a
    developer's machine).
 5. The repository SHALL document the deployment in the README: the dashboard steps, the
-   secrets to set, and the equivalent command-line deploy (`wrangler deploy`) for an
+   optional settings, and the equivalent command-line deploy (`wrangler deploy`) for an
    operator who does not use the dashboard.
 
 ### Requirement 2 — The backend runs on Workers
@@ -110,13 +117,12 @@ that the agent works with no other server.
 4. WHEN a client sends a message to a new or existing task THEN the Worker SHALL run
    the agent loop for that task — model calls, tool calls, task state transitions — and
    stream status and artifact events back, as the server build does.
-5. The Worker SHALL read its configuration (providers, model, limits) from the
-   repository's checked-in Workers configuration and from Worker environment
-   variables, and SHALL read credentials only from Worker secrets named by the existing
-   `*_env` keys (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`).
-6. IF no credential is set for the configured model provider THEN the Worker SHALL still
-   start and serve the web chat, and SHALL answer a message with a clear error naming
-   the missing secret, never with a stack trace.
+5. WHEN a request arrives THEN the Worker SHALL run it with the configuration and
+   credentials that the request's user supplied (Requirement 5), over the Worker's own
+   checked-in defaults. The checked-in defaults SHALL hold no credential.
+6. IF the user's configuration names no credential for the configured model provider,
+   or the provider rejects it, THEN the Worker SHALL answer with a clear error naming
+   the missing or rejected setting, never with a stack trace or the key itself.
 
 ### Requirement 3 — Tasks survive Worker restarts
 
@@ -132,9 +138,10 @@ after the Worker is evicted, redeployed or moved, so that a conversation is not 
 3. WHEN a client sends `{ action: "complete" }` or cancels a task THEN the task SHALL
    end exactly as in the server build, and stay ended after a restart.
 4. WHILE a task is working, IF the Worker instance running it is stopped THEN on the
-   next request (or scheduled heartbeat) the task SHALL resume from its last completed
+   next request from that task's user the task SHALL resume from its last completed
    step, with any step that was in flight and is not safe to repeat reported to the
-   model as unknown — the same rule the server build applies.
+   model as unknown — the same rule the server build applies. The Worker holds no
+   credential of its own, so a task cannot resume without its user's next request.
 5. Two requests for the same task arriving at the same time SHALL be handled one after
    the other against one copy of the task's state, never against two diverging copies.
 
@@ -156,34 +163,63 @@ the agent, so that I need nothing installed.
 4. WHEN the user reloads the page with `/?attach` THEN the web chat SHALL take up the
    task that is open on the Worker, as it does against the server build.
 
-### Requirement 5 — Only the operator's users can spend the operator's model key
+### Requirement 5 — The user configures yaah from the web app
 
-**User story:** As an operator, I want the public Worker URL not to let anyone on the
-internet run the agent on my model key, so that deploying yaah does not expose me to
-unbounded cost.
+**User story:** As a user, I want to set every option I would set in
+`~/.yaah/config.toml` — providers, my own URLs, my own keys — from the web app, so that
+I can use a deployed yaah with my own accounts and nothing is pre-configured for me.
 
 #### Acceptance criteria (EARS)
 
-1. WHEN the Worker is deployed THEN it SHALL require an access token, set by the operator
-   as a Worker secret (`YAAH_ACCESS_TOKEN`), on every A2A request.
-2. IF the access token secret is not set THEN the Worker SHALL refuse every A2A request
-   with an error that names the missing secret, and SHALL still serve the web chat and
-   the agent card. (Fail closed: an unconfigured deployment is not an open one.)
-3. IF an A2A request carries no token, or a token that does not match, THEN the Worker
-   SHALL reject it before any task is created or any model is called, and SHALL compare
-   tokens in constant time.
-4. WHEN the web chat gets an authentication error THEN it SHALL ask the user for the
-   access token, keep it for the browser session only, and retry.
-5. WHERE the operator puts the Worker behind Cloudflare Access instead, the operator
-   SHALL be able to turn the token check off with an explicit setting
-   (`YAAH_AUTH = "cloudflare-access"`); the README SHALL say that the Worker then
-   relies on Access entirely.
+1. The web chat SHALL offer a settings screen covering every `config.toml` option that
+   applies to the Workers build: the model, providers and their `base_url`, the
+   credentials each provider's `api_key_env` names, OpenAI-compatible providers,
+   Streamable-HTTP MCP servers, A2A sub-agents, limits, compaction, inbox triage and
+   speech.
+2. The settings screen SHALL also accept the configuration as TOML text, in the same
+   format as `~/.yaah/config.toml`, and SHALL export it the same way — without the
+   credentials.
+3. WHEN the user saves settings THEN the web chat SHALL validate them against the same
+   configuration schema the other builds use, and SHALL name each invalid key.
+4. The web chat SHALL keep the configuration and credentials in the browser only, and
+   SHALL offer to forget them.
+5. WHEN the web chat sends a request THEN it SHALL send the user's configuration and
+   credentials with it, and the Worker SHALL use them for that request only.
+6. IF a setting does not apply on Workers (a stdio MCP server, a Temporal durable mode,
+   a file path) THEN the settings screen SHALL say so and the Worker SHALL refuse it with
+   a named error rather than ignore it.
+7. WHILE no model is configured, the web chat SHALL open the settings screen instead of
+   sending a message.
+
+### Requirement 6 — No credential lives in Cloudflare; access is open unless the operator closes it
+
+**User story:** As an operator, I want to deploy yaah without storing any key in my
+Cloudflare account, and optionally limit who can use it, so that the deployment costs
+me nothing in model spend and exposes no secret of mine.
+
+#### Acceptance criteria (EARS)
+
+1. The deployed Worker SHALL need no secret to work. The repository SHALL hold no
+   credential and the checked-in configuration SHALL name none.
+2. The Worker SHALL never store a user's credential: not in durable storage, not in
+   task or conversation history, not in logs, not in the agent card.
+3. WHEN a user's credential reaches the Worker THEN the Worker SHALL register it with
+   the redactor for that request, so no error or log line carries it.
+4. WHERE the operator sets a Worker secret `YAAH_ACCESS_TOKEN`, the Worker SHALL require
+   that token on every A2A request, SHALL compare it in constant time, and the web chat
+   SHALL ask for it once per browser session. WHERE it is not set, the A2A API SHALL be
+   open to anyone who supplies their own configuration.
+5. Each task SHALL be reachable only through the context id that created it, which the
+   web chat generates unguessably and keeps in the browser. Listing or attaching to
+   tasks (`/?attach`) SHALL return only the tasks of the caller's own context.
 6. The limits that bound the server build — body size, part count and size, open tasks
    per caller, requests per minute per caller — SHALL apply on the Worker too, with the
    caller identified by Cloudflare's client address header (`CF-Connecting-IP`), never a
    header the client writes.
+7. The Worker SHALL call only `https:` URLs from a user's configuration, and never its
+   own origin.
 
-### Requirement 6 — Logs and errors are visible in Cloudflare
+### Requirement 7 — Logs and errors are visible in Cloudflare
 
 **User story:** As an operator, I want to see what the Worker does in the Cloudflare
 dashboard, so that I can debug a deployment.
@@ -192,8 +228,8 @@ dashboard, so that I can debug a deployment.
 
 1. The Worker SHALL write its logs as structured console output, readable in Workers
    Logs, at the same levels and with the same redaction as the server build.
-2. The Worker SHALL redact registered credentials (model keys, the access token) from
-   every log line and every error returned to a caller.
+2. The Worker SHALL redact credentials (users' keys, the access token) from every log
+   line and every error returned to a caller.
 
 ## Non-functional requirements
 
@@ -208,48 +244,57 @@ dashboard, so that I can debug a deployment.
   `browser.yml` and their tests pass unchanged.
 - **Same quality bar:** `bun run check` passes; the new build has unit and integration
   tests that run in CI without a Cloudflare account (on the local Workers runtime).
-- **Accessibility:** the one new screen (the access-token prompt) meets the web chat's
-  existing bar (keyboard, labels, axe).
+- **Accessibility:** the new screens (settings, the optional access-token prompt) meet
+  the web chat's existing bar (keyboard, labels, axe).
 
 ## Security considerations
 
 - **Actors & trust:**
-  - Everyone who holds the token is one trust level: the server build has no per-user
-    task ownership, and this item adds none (see Out of scope).
-  - *Operator* (trusted): owns the Cloudflare account, sets secrets, deploys.
-  - *Users of the web chat* (trusted once they hold the access token).
+  - *Operator* (trusted): owns the Cloudflare account, deploys, may set
+    `YAAH_ACCESS_TOKEN`. Holds no model key in Cloudflare.
+  - *Users of the web chat* (untrusted by each other): each brings their own
+    configuration and keys. Where an access token is set, only token holders are users.
   - *Anyone on the internet* (untrusted): the `*.workers.dev` URL is public and
     discoverable.
+  - *User-supplied configuration* (untrusted input): URLs, MCP servers and sub-agents
+    the Worker will call on the user's behalf.
   - *Model output and tool results* (untrusted, as today).
 - **Trust boundaries & data:**
-  - The internet → the Worker's A2A API. Today's API is unauthenticated by design
-    ([decision-004](../../decisions/decision-004.md) bounds it to loopback by default).
-    On Workers there is no loopback, so this boundary needs authentication.
-  - Worker secrets (model keys, access token) → the Worker. They are never sent to the
-    browser, never written to storage and never logged.
-  - The browser keeps the access token in session storage only; it is readable by
-    scripts on the same origin, so the web chat keeps its rule of never injecting agent
-    text as HTML.
+  - The internet → the Worker's A2A API. Open by default: with no operator key there is
+    no operator spend to protect. The operator can close it with `YAAH_ACCESS_TOKEN`.
+  - User credentials: browser → Worker (HTTPS, per request) → the provider the user
+    chose. The Worker is the one place a key exists in clear outside the browser; it
+    keeps it in memory for the request only.
+  - The browser keeps configuration and keys in its own storage; scripts on the same
+    origin can read them, so the web chat keeps its rule of never injecting agent text
+    as HTML.
   - Task data (conversations) is stored in Cloudflare durable storage in the operator's
-    account.
+    account. The operator can read it; the README SHALL say so.
+  - User-supplied URLs → outbound calls from the Worker: the Worker becomes a fetcher
+    on the user's behalf.
 - **Abuse cases (EARS):**
-  1. WHEN an unauthenticated client sends an A2A request THEN the system SHALL reject it
-     before a task is created or a model is called.
-  2. IF `YAAH_ACCESS_TOKEN` is unset and `YAAH_AUTH` is not `cloudflare-access` THEN the
-     system SHALL refuse every A2A request (fail closed).
-  3. WHEN a client guesses tokens THEN the system SHALL compare in constant time and
-     SHALL count the failed requests against the caller's per-minute limit.
-  4. WHEN a client sets `X-Forwarded-For` or another header to change its identity THEN
-     the system SHALL ignore it and use `CF-Connecting-IP`.
-  5. WHEN a page on another origin sends a request with the user's browser THEN the
-     system SHALL reject it by the existing `Origin` rule (the Worker's own origin plus
-     `server.allowed_origins`).
-  6. WHEN an error contains a secret THEN the system SHALL redact it before it reaches a
-     log or a caller.
-- **Fail closed:** missing access token, unknown `YAAH_AUTH` value, missing
-  `CF-Connecting-IP` on an A2A request, or a configuration that does not validate →
-  refuse the A2A request with a named error. The static web chat stays reachable so the
-  operator can see what is wrong.
+  1. WHEN a user's credential reaches the Worker THEN the system SHALL NOT persist it or
+     write it to a log, a task, an error or a response.
+  2. WHEN a visitor tries to list, read, attach to or act on a task of another context
+     THEN the system SHALL refuse it as if the task did not exist.
+  3. WHEN a user configures a non-`https:` URL, or the Worker's own origin, as a
+     provider, MCP server or sub-agent THEN the system SHALL refuse the configuration
+     with a named error, so the Worker cannot be turned into a plain-HTTP or
+     self-calling relay.
+  4. WHEN a client floods the Worker THEN the per-caller limits SHALL reject it before
+     any outbound call, counting the caller by `CF-Connecting-IP`; a client-written
+     `X-Forwarded-For` SHALL be ignored.
+  5. WHERE `YAAH_ACCESS_TOKEN` is set, WHEN a request carries no token or a wrong one THEN
+     the system SHALL reject it before a task is created or an outbound call is made,
+     comparing in constant time.
+  6. WHEN a page on another origin sends a request with the user's browser THEN the
+     system SHALL reject it by the existing `Origin` rule.
+  7. WHEN an error contains a credential THEN the system SHALL redact it before it
+     reaches a log or a caller.
+- **Fail closed:** a configuration that does not validate, a setting that does not
+  apply on Workers, a non-`https:` URL, a missing `CF-Connecting-IP` on an A2A request,
+  or (when set) a missing or wrong access token → refuse the request with a named error.
+  The Worker never falls back to a credential of its own, because it has none.
 
 ## Out of scope
 
@@ -260,8 +305,10 @@ dashboard, so that I can debug a deployment.
   servers stay in; whether OTLP trace export runs in the Worker is a design choice.
 - The terminal chat (`yaah tui`) against a deployed Worker: it gains no access-token
   option in this item.
-- User accounts, per-user identity, or OAuth. One shared token (or Cloudflare Access)
-  is the whole authentication model in this item.
+- User accounts, per-user identity, or OAuth, and syncing a user's settings across
+  browsers. The optional shared token is the whole access model in this item.
+- Server-side background work for a task between a user's requests (heartbeat-driven
+  resumes): the Worker has no credential to call a model with.
 - Cloudflare Pages (the legacy flow), GitLab, and custom domains beyond what Cloudflare
   sets up on its own.
 - Automated deploys from CI to a Cloudflare account owned by the project. Workers
@@ -269,9 +316,10 @@ dashboard, so that I can debug a deployment.
 
 ## Open questions
 
-- **Authentication default** — Requirement 5 makes a shared access token the default
-  and offers Cloudflare Access as the alternative. Asked on the ticket with this as the
-  default; see the ticket thread.
+- **Authentication default** — resolved by the
+  [review comment on PR #15](https://github.com/MadaraUchiha-314/yaah/pull/15#discussion_r4941495145):
+  users bring their own configuration and keys, so the access token is optional
+  (Requirement 6) rather than the default.
 
 ## Review comments
 
