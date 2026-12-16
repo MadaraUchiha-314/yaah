@@ -38,8 +38,10 @@ TDD invariant: no production code without a failing test that motivates it. Writ
 test first, watch it go red, then make it green. Security-relevant tasks name the
 negative test that proves the boundary holds.
 
-- [ ] 1. Platform skeleton: Wrangler config, a Worker that serves assets, the Workers test runner
+- [x] 1. Platform skeleton: Wrangler config, a Worker that serves assets, the Workers test runner
   - Add dev dependencies `wrangler` and `@cloudflare/vitest-pool-workers`.
+    _Done as `@cloudflare/vitest-plugin`: `vitest-pool-workers` is deprecated under that
+    name, and no release of it accepts the repository's vitest 5._
   - `wrangler.jsonc` at the repository root: `main`, `build.command` = `bun run build:worker`,
     `assets`, `compatibility_date`, `compatibility_flags: ["nodejs_compat"]`, both
     Durable Object bindings and the `new_sqlite_classes` migration, `vars.YAAH_STORE =

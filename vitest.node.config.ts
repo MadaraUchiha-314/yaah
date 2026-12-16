@@ -14,7 +14,14 @@ const config: ViteUserConfig = defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    exclude: ['test/e2e/**', 'test/live/**', 'test/chaos/**', 'node_modules/**', 'dist/**'],
+    exclude: [
+      'test/e2e/**',
+      'test/workers/**',
+      'test/live/**',
+      'test/chaos/**',
+      'node_modules/**',
+      'dist/**',
+    ],
     testTimeout: 60_000,
     hookTimeout: 240_000,
   },

@@ -16,6 +16,8 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/surface/renderer/web",
-    "src/browser/page"
+    "src/browser/page",
+    "src/workers/worker.ts",
+    "src/workers/env.d.ts"
   ]
 }
