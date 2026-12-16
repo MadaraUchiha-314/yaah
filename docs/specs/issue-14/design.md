@@ -2,8 +2,8 @@
 type: design
 phase: design
 workItem: "issue-14"
-status: draft
-approvedBy: []
+status: approved
+approvedBy: ["MadaraUchiha-314"]
 overrides: {}
 ---
 
@@ -536,3 +536,9 @@ The executable detail is in `testing-plan.md`.
 > comments (issue-109). Append-only and attributed: an approval never silently
 > discards a reviewer's suggestions, and the feedback travels with the document
 > it concerns rather than living in a side-channel tracker.
+
+### 2026-12-16 — approved
+
+**@MadaraUchiha-314** wrote:
+
+approved
