@@ -95,7 +95,12 @@ have to learn the build or edit files to try yaah on Cloudflare.
 4. WHEN a push lands on the repository's production branch THEN Workers Builds SHALL be
    able to redeploy from it with the same configuration (no step that only works on a
    developer's machine).
-5. The repository SHALL document the deployment in the README: the dashboard steps, the
+5. WHEN a push lands on any other branch (a pull request) THEN Workers Builds' Preview
+   command (`npx wrangler preview`) SHALL succeed and produce a working Preview URL of
+   that branch. Previews inherit no production settings, so every binding the Worker
+   reads SHALL be declared for Previews too, and a Preview SHALL keep its tasks apart
+   from production's.
+6. The repository SHALL document the deployment in the README: the dashboard steps, the
    optional settings, and the equivalent command-line deploy (`wrangler deploy`) for an
    operator who does not use the dashboard.
 

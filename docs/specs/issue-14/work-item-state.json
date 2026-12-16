@@ -291,7 +291,7 @@
   "parked": {
     "node": "requirements-approval",
     "reason": "`classify-feedback` did not pass:\n- feedback so far is not decisive; the gate stays open",
-    "since": "2026-12-16T06:02:57+00:00"
+    "since": "2026-12-16T06:45:45+00:00"
   },
   "completions": {
     "requirements-definition": {
