@@ -16,7 +16,8 @@ import type { Heartbeat } from '../heartbeat/index.ts';
 import { addTraceparentSource } from '../../kernel/trace-context.ts';
 import type { TriageOutcome } from '../inbox/triage.ts';
 import { spanExporter } from './exporter.ts';
-import { Logger, fileWriter, stderrWriter } from './logger.ts';
+import { Logger } from './logger.ts';
+import { fileWriter, stderrWriter } from './writers.ts';
 import { endFacts, logFacts, recordTypeOf, spanNameOf, startFacts } from './steps.ts';
 import { Tracing } from './tracing.ts';
 

@@ -63,7 +63,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 1
   - _Requirements:_ R1.3, R2.1
   - _Test:_ T12 — `bun run test:unit`, resolver test with a fixture composition holding one Node-only entry (red→green)
-- [ ] 3. Workers settings rules (one shared module, read by the Worker and the settings screen)
+- [x] 3. Workers settings rules (one shared module, read by the Worker and the settings screen)
   - The workers applicability list → `config.not-on-workers`, naming the key.
   - The URL rule (`https:` only, not the Worker's own origin) over provider `base_url`,
     MCP `url`, sub-agent and speech URLs → `config.url-refused`, naming the key.
@@ -72,7 +72,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ none
   - _Requirements:_ R5.3, R5.6, R6.6, R6.7
   - _Test:_ T1 — `bun run test:unit`: each listed key refused by name; `http:` and own-origin refused, `https:` allowed; a user cannot raise an operator limit; unknown credential names dropped (red→green)
-- [ ] 4. Header codec and settings digest
+- [x] 4. Header codec and settings digest
   - Decode `X-Yaah-Browser` (64 B), `X-Yaah-Config` (32 KiB) and `X-Yaah-Credentials`
     (8 KiB, flat string map) from base64url. A malformed or oversized header is refused,
     never ignored.
@@ -88,10 +88,12 @@ negative test that proves the boundary holds.
   - _Depends on:_ 3
   - _Requirements:_ R6.7
   - _Test:_ T1 — `bun run test:unit` for the rule; T8 — `test/workers/security/`, `Scenario: a plain-http, self-origin or redirecting URL is refused` (no outbound call recorded) (red→green)
-- [ ] 6. Console logger plugin with the redactor
+- [x] 6. Console logger plugin with the redactor
   - Structured JSON lines to the console at the configured level, through the existing
     redactor. It stands in for the Node-only o11y plugin in `workers.yml`.
   - Request keys are registered with the redactor for the harness's lifetime.
+    _Done by the existing path: `createBrowserHarness` builds one redactor per harness
+    and registers every credential, so the keys go when the harness is disposed._
   - _Depends on:_ none
   - _Requirements:_ R7.1, R7.2, R6.3
   - _Test:_ T1 — `bun run test:unit`: a registered key in a log line or error is redacted (red→green)
