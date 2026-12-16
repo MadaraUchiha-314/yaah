@@ -334,6 +334,9 @@ sequenceDiagram
 
 ### Plan limits (NFR)
 
+The plan values below are from memory of Cloudflare's published limits. Verification
+rechecks them against the docs.
+
 | Limit | Free plan | Paid plan | What the design does |
 |---|---|---|---|
 | CPU time per request | 10 ms | 30 s (configurable) | Model and tool waits are I/O, not CPU. Starting the harness costs CPU each time an object wakes. Verification measures a cold start and one turn. If the Free plan is exceeded, the README says the Paid plan is needed. Nothing is cut to fit. |
@@ -520,9 +523,9 @@ The executable detail is in `testing-plan.md`.
 
 ## Open questions
 
-- **Bun in Workers Builds.** The build command runs `bun`. Cloudflare documents bun in
-  the build image and lockfile detection for `bun.lock`. The first Preview build of the
-  implementation confirms it. If it does not hold, the fallback is `npx` / `npm` for the
+- **Bun in Workers Builds.** The build command runs `bun`. I expect Cloudflare's build
+  image to have bun and to install from `bun.lock`, but I have not checked this against
+  Cloudflare's docs. The first Preview build of the implementation confirms it. If it does not hold, the fallback is `npx` / `npm` for the
   build command, with no design change.
 - **Free plan CPU.** Measured in verification. The outcome changes only the README's
   plan note.
