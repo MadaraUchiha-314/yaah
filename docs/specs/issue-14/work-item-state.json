@@ -334,7 +334,18 @@
   "effort": "high",
   "claudeArtifact": false,
   "repos": [],
-  "pullRequests": [],
+  "pullRequests": [
+    {
+      "ref": "github:MadaraUchiha-314/yaah#15",
+      "repository": "MadaraUchiha-314/yaah",
+      "number": 15,
+      "url": "https://github.com/MadaraUchiha-314/yaah/issues/15",
+      "stateDir": "pr-loops/MadaraUchiha-314__yaah/pr-15",
+      "state": "open",
+      "linkedAt": "2026-12-16T05:48:39+00:00",
+      "linkedBy": "session"
+    }
+  ],
   "loop": "pdlc-work-item-loop",
   "phase": "requirements-definition",
   "claudeDoc": true

@@ -256,10 +256,10 @@ dashboard, so that I can debug a deployment.
 - **Temporal** durable modes (`temporal-embedded`, `temporal-remote`) on Workers. The
   Worker uses its own durable storage; Temporal stays a server-build feature.
 - Plugins that need a file system or a child process: stdio MCP servers, skills from a
-  directory, agent plugins loaded from disk, file-based logging and the OTLP file
-  exporter. Streamable-HTTP MCP servers stay in.
-- The terminal chat (`yaah tui`) as a deployed surface. It can still point at the
-  Worker's URL with `--url`, using the access token.
+  directory, agent plugins loaded from disk, file-based logging. Streamable-HTTP MCP
+  servers stay in; whether OTLP trace export runs in the Worker is a design choice.
+- The terminal chat (`yaah tui`) against a deployed Worker: it gains no access-token
+  option in this item.
 - User accounts, per-user identity, or OAuth. One shared token (or Cloudflare Access)
   is the whole authentication model in this item.
 - Cloudflare Pages (the legacy flow), GitLab, and custom domains beyond what Cloudflare
