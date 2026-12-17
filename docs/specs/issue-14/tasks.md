@@ -179,7 +179,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 13
   - _Requirements:_ R6.4
   - _Test:_ T4 — token dialog when `YAAH_ACCESS_TOKEN` is set; T5 — dialog at 400 px; T9 — focus trap, Escape, axe (red→green)
-- [ ] 15. Docs, decisions and the final local checks
+- [x] 15. Docs, decisions and the final local checks
   - README: the dashboard steps and the operator settings, nothing else (R1.6).
   - `docs/architecture/architecture.md` gains the workers build;
     `docs/architecture/workers.md` holds the design in short.
@@ -191,6 +191,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 1–14
   - _Requirements:_ R1.6, NFR (no change to other builds, plan limits)
   - _Test:_ T10 — `bun run check && bun run test:e2e && bun run build:browser`; T7 (size) — `npx wrangler deploy --dry-run --outdir dist/worker-dry`
+  - _Done:_ docs in 579a6a6 and 7d9e51a. All 5 CI checks green on 7d9e51a. Locally `bun run check` gives 1310 pass and the 2 known macOS-only skills failures; `build:browser` passes. Dry-run size: 4354 KiB, 766 KiB gzipped.
 
 ## Dependency graph (DAG)
 
