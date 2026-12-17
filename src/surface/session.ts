@@ -6,7 +6,15 @@
 import type { AgentCard, Message, Part, StreamResponse, Task } from '@a2a-js/sdk';
 import { Role, TaskState } from '@a2a-js/sdk';
 import type { Client } from '@a2a-js/sdk/client';
-import { ClientFactory, ServiceParameters, withA2AExtensions } from '@a2a-js/sdk/client';
+import {
+  ClientFactory,
+  ClientFactoryOptions,
+  DefaultAgentCardResolver,
+  JsonRpcTransportFactory,
+  RestTransportFactory,
+  ServiceParameters,
+  withA2AExtensions,
+} from '@a2a-js/sdk/client';
 
 import type { CommandInfo } from '../app/api-server/extensions/index.ts';
 import type { HarnessTarget } from '../app/harness-target.ts';
@@ -54,6 +62,29 @@ export interface SessionOptions {
    * session never asks for speech.
    */
   readonly onSpeech?: (chunk: SpeechChunk) => void;
+  /**
+   * The `fetch` of every request to a harness at a URL: the card and every A2A call. The
+   * web chat on Workers adds its settings headers and the access token here.
+   */
+  readonly fetch?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+}
+
+/** A client factory whose card resolver and transports all call `fetchImpl`. */
+function factoryWith(given: SessionOptions['fetch']): ClientFactory {
+  if (given === undefined) {
+    return new ClientFactory();
+  }
+  // Bun's `fetch` type has a `preconnect`; the SDK never calls it.
+  const fetchImpl: typeof fetch = Object.assign(given, { preconnect: fetch.preconnect });
+  return new ClientFactory(
+    ClientFactoryOptions.createFrom(ClientFactoryOptions.default, {
+      transports: [
+        new JsonRpcTransportFactory({ fetchImpl }),
+        new RestTransportFactory({ fetchImpl }),
+      ],
+      cardResolver: new DefaultAgentCardResolver({ fetchImpl }),
+    }),
+  );
 }
 
 /** A file sent with a turn: an image, a voice recording. */
@@ -127,7 +158,9 @@ export class HarnessSession {
   ): Promise<HarnessSession> {
     const at = typeof target === 'string' ? { type: 'http' as const, url: target } : target;
     const client =
-      at.type === 'http' ? await new ClientFactory().createFromUrl(at.url) : await at.connect();
+      at.type === 'http'
+        ? await factoryWith(options.fetch).createFromUrl(at.url)
+        : await at.connect();
     return new HarnessSession(client, await client.getAgentCard(), options);
   }
 

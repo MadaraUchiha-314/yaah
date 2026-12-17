@@ -45,6 +45,7 @@
     "build:web": "vite build",
     "build:browser": "bun run scripts/build-browser.ts",
     "test:e2e": "playwright test",
+    "test:e2e:workers": "playwright test -c playwright.workers.config.ts",
     "test:live": "bun --config=bunfig.plain.toml test test/live",
     "demo:up": "bun run scripts/demo/harness.ts",
     "demo:record": "bun run build:web && playwright test -c playwright.demo.config.ts",

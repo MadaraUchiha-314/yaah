@@ -7,8 +7,8 @@
  *   modules, written to `dist/worker/composition.js` for the Worker to import. A plugin
  *   that does not list the `workers` runtime fails the build, naming the entry and the
  *   module, before anything is deployed.
- * - The web chat, built by `vite.config.ts`, goes into `dist/worker/assets/`, the assets
- *   directory of `wrangler.jsonc`.
+ * - The web chat, built by `vite.config.ts` in the `workers` mode (its settings screen),
+ *   goes into `dist/worker/assets/`, the assets directory of `wrangler.jsonc`.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,6 +37,8 @@ async function main(): Promise<void> {
   await writeFile(join(OUT_DIR, 'composition.js'), compositionModuleSource(entries, prompts));
   await build({
     configFile: `${ROOT}vite.config.ts`,
+    // The web chat's workers mode: the settings screen and the settings headers.
+    mode: 'workers',
     logLevel: 'warn',
     build: { outDir: join(OUT_DIR, 'assets') },
   });

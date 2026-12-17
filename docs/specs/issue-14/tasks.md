@@ -149,13 +149,16 @@ negative test that proves the boundary holds.
   - _Depends on:_ 4, 9, 10
   - _Requirements:_ R2.2, R4.2, R6.4, R6.5, R1.5
   - _Test:_ T2 — `the card lists the Worker's own origin`; `two browsers cannot see each other's tasks`; `the access token is enforced only when set`; `preview and production stores do not meet`. T8 — `another browser's task does not exist`; `a missing or wrong token is refused`; `a cross-origin page is refused`; `missing client address or browser key is refused`; `an oversized header is refused`; `admission unavailable refuses with 503` (red→green)
-- [ ] 12. Workers end-to-end runner
+- [x] 12. Workers end-to-end runner
   - `test:e2e:workers`: a Playwright config whose `webServer` runs `wrangler dev`, plus a
     scripted model-provider route.
+    _Done: the scripted provider is a local https server with a throwaway certificate
+    that `wrangler dev` trusts through `NODE_EXTRA_CA_CERTS`. The Worker and its guard
+    are unchanged for the test; nothing a user can trigger bypasses them._
   - _Depends on:_ 11
   - _Requirements:_ R4.1, R4.2
   - _Test:_ T4 — `bun run test:e2e:workers`: the web chat loads from the Worker and a message streams (red→green)
-- [ ] 13. Settings screen in the web chat
+- [x] 13. Settings screen in the web chat
   - Built from the locked prototype `design/settings.html` with the web chat's tokens and
     `ui/` components.
   - A form generated from the config JSON schema, with hand-arranged Model, Providers and
@@ -165,10 +168,12 @@ negative test that proves the boundary holds.
   - First visit with no model opens Settings.
   - The web chat sends `X-Yaah-Browser`, `X-Yaah-Config` and `X-Yaah-Credentials` on every
     API request. The browser key is made once with `crypto.getRandomValues`.
+    _Done. The screen and the headers exist only in the web chat `build:worker` builds
+    (Vite mode `workers`); the server build's web chat is unchanged._
   - _Depends on:_ 3, 12
   - _Requirements:_ R5.1–R5.7, R4.2, R4.3, R4.4
   - _Test:_ T1 — settings ↔ TOML round trip, export without keys; T4 — first visit → settings, save → chat streams, `/?attach`, forget settings; T5 — screenshots against the prototype (light, dark, 400 px); T9 — axe, keyboard-only, reduced motion (red→green)
-- [ ] 14. Access-token dialog
+- [x] 14. Access-token dialog
   - On `auth.token`, a one-field dialog. Keep the token in `sessionStorage` and retry the
     request.
   - _Depends on:_ 13

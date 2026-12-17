@@ -37,6 +37,8 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - name: Web UI end-to-end and accessibility tests
         run: bun run test:e2e
+      - name: Web chat on the Worker (wrangler dev), end-to-end and accessibility
+        run: bun run test:e2e:workers
 
   node:
     name: tests on Node ${{ matrix.node }}

@@ -12,10 +12,13 @@ import { useChat } from './use-chat.ts';
 export function ChatScreen({
   session,
   player,
+  onSettings,
 }: {
   readonly session: ChatSession;
   /** Plays spoken answers; without one the chat is silent. */
   readonly player?: SpeechPlayer | undefined;
+  /** Opens the settings (the workers build). */
+  readonly onSettings?: (() => void) | undefined;
 }): ReactNode {
   const chat = useChat(session, player);
   return (
@@ -27,6 +30,7 @@ export function ChatScreen({
           busy={chat.busy}
           onComplete={chat.complete}
           onCancel={chat.cancel}
+          onSettings={onSettings}
         />
         <main className="min-h-0 flex-1">
           <Transcript view={chat.view} commands={session.commands} onAction={chat.act} />

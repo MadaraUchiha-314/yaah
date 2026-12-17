@@ -301,19 +301,24 @@ export type ConfigValidation =
   | { readonly ok: true; readonly config: YaahConfig }
   | { readonly ok: false; readonly issue: ConfigIssue };
 
+/** The issues of one schema failure: one per unknown key, else one. */
+function issuesOf(issue: z.core.$ZodIssue): ConfigIssue[] {
+  const path = issue.path.map(String).join('.');
+  const keys = issue.code === 'unrecognized_keys' ? issue.keys : [''];
+  const join = (key: string): string => [path, key].filter(Boolean).join('.');
+  return keys.map((key) => ({ key: join(key), reason: issue.message }));
+}
+
+/** Every reason the schema rejects a parsed TOML document; empty when it is valid. */
+export function configIssues(raw: unknown): ConfigIssue[] {
+  return fileSchema.safeParse(raw).error?.issues.flatMap(issuesOf) ?? [];
+}
+
 /** Validates a parsed TOML document and applies every default. */
 export function validateConfig(raw: unknown): ConfigValidation {
   const result = fileSchema.safeParse(raw);
-  if (result.success) {
-    return { ok: true, config: toConfig(result.data) };
-  }
-  const [issue] = result.error.issues;
-  const path = issue?.path.map(String) ?? [];
-  const unknownKeys = issue?.code === 'unrecognized_keys' ? issue.keys : [];
-  return {
-    ok: false,
-    issue: { key: [...path, ...unknownKeys.slice(0, 1)].join('.'), reason: issue?.message ?? '' },
-  };
+  const [issue = { key: '', reason: '' }] = result.error?.issues.flatMap(issuesOf) ?? [];
+  return result.success ? { ok: true, config: toConfig(result.data) } : { ok: false, issue };
 }
 
 /** The JSON Schema of the configuration file, published as `specs/config/config.schema.json`. */
