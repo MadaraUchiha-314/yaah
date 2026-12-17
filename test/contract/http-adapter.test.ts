@@ -5,9 +5,14 @@
  * against the adapter, each on a fresh request handler, and the two transcripts must match.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import type { Message, Task } from '@a2a-js/sdk';
+import type { AgentCard, Message, Task } from '@a2a-js/sdk';
 import { Role, TaskState } from '@a2a-js/sdk';
-import type { AgentExecutor, ExecutionEventBus, RequestContext } from '@a2a-js/sdk/server';
+import type {
+  AgentExecutor,
+  ExecutionEventBus,
+  RequestContext,
+  ServerCallContext,
+} from '@a2a-js/sdk/server';
 import {
   AgentEvent,
   DefaultRequestHandler,
@@ -22,7 +27,7 @@ import { a2aFetchHandler } from '../../src/workers/http-adapter.ts';
 
 /**
  * Echoes the user's text. `hold` leaves the task waiting for input until it is canceled;
- * `echo` answers with a message instead of a task.
+ * `echo` answers with a message instead of a task; `ext` activates an extension.
  */
 class EchoExecutor implements AgentExecutor {
   readonly #held = new Map<string, () => void>();
@@ -31,6 +36,9 @@ class EchoExecutor implements AgentExecutor {
     const { taskId, contextId, userMessage } = request;
     const part = userMessage.parts[0]?.content;
     const text = part?.$case === 'text' ? part.value : '';
+    if (text === 'ext') {
+      request.context?.addActivatedExtension('urn:yaah:test');
+    }
     const reply: Message = {
       messageId: `reply-${userMessage.messageId}`,
       contextId,
@@ -111,7 +119,28 @@ class EchoExecutor implements AgentExecutor {
   }
 }
 
-function requestHandler(): DefaultRequestHandler {
+/** Fails to save the task `boom` once it is working, so its stream breaks after the first event. */
+class FailingStore extends InMemoryTaskStore {
+  override async save(task: Task, context: ServerCallContext): Promise<void> {
+    const part = task.history[0]?.parts[0]?.content;
+    if (
+      part?.$case === 'text' &&
+      part.value === 'boom' &&
+      task.status?.state === TaskState.TASK_STATE_WORKING
+    ) {
+      throw new Error('store is down');
+    }
+    await super.save(task, context);
+  }
+}
+
+/** What the agent card says it supports, and the extended card when it offers one. */
+interface Offers {
+  readonly pushNotifications?: boolean;
+  readonly extendedCard?: AgentCard;
+}
+
+function requestHandler(offers: Offers = {}): DefaultRequestHandler {
   const card = buildAgentCard({
     name: 'echo',
     description: 'echoes',
@@ -120,7 +149,19 @@ function requestHandler(): DefaultRequestHandler {
     commands: [],
     durable: { mode: 'none', dashboardUrl: null },
   });
-  return new DefaultRequestHandler(card, new InMemoryTaskStore(), new EchoExecutor());
+  if (card.capabilities !== undefined) {
+    card.capabilities.pushNotifications = offers.pushNotifications ?? true;
+    card.capabilities.extendedAgentCard = offers.extendedCard !== undefined;
+  }
+  return new DefaultRequestHandler(
+    card,
+    new FailingStore(),
+    new EchoExecutor(),
+    undefined,
+    undefined,
+    undefined,
+    offers.extendedCard,
+  );
 }
 
 /** Makes one HTTP call: a path under the harness's base URL and the `fetch` options. */
@@ -156,9 +197,12 @@ afterEach(() => {
 });
 
 /** The SDK's Express handlers, mounted on the server build's paths, on an ephemeral port. */
-async function viaExpress(): Promise<Call> {
+async function viaExpress(offers?: Offers): Promise<Call> {
   const app = express();
-  const options = { requestHandler: requestHandler(), userBuilder: UserBuilder.noAuthentication };
+  const options = {
+    requestHandler: requestHandler(offers),
+    userBuilder: UserBuilder.noAuthentication,
+  };
   app.use(REST_PATH, restHandler(options));
   app.use(JSONRPC_PATH, jsonRpcHandler(options));
   const server = await new Promise<ReturnType<typeof app.listen>>(
@@ -181,9 +225,9 @@ async function viaExpress(): Promise<Call> {
 }
 
 /** The adapter, called in process with a Fetch `Request`. */
-function viaAdapter(): Call {
+function viaAdapter(offers?: Offers): Call {
   const handle = a2aFetchHandler({
-    requestHandler: requestHandler(),
+    requestHandler: requestHandler(offers),
     userBuilder: () => Promise.resolve(new UnauthenticatedUser()),
   });
   return (path: string, init?: RequestInit) => handle(new Request(`http://yaah.test${path}`, init));
@@ -193,12 +237,12 @@ function viaAdapter(): Call {
 type Scenario = (call: Call, seen: (response: Response) => Promise<Seen>) => Promise<Seen[]>;
 
 /** Runs `scenario` against Express and the adapter, and returns both transcripts. */
-async function both(scenario: Scenario): Promise<[Seen[], Seen[]]> {
+async function both(scenario: Scenario, offers?: Offers): Promise<[Seen[], Seen[]]> {
   const transcript = (call: Call): Promise<Seen[]> => {
     const ids = new Map<string, string>();
     return scenario(call, (response: Response) => seen(response, ids));
   };
-  return [await transcript(await viaExpress()), await transcript(viaAdapter())];
+  return [await transcript(await viaExpress(offers)), await transcript(viaAdapter(offers))];
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json', 'a2a-version': '1.0' };
@@ -416,6 +460,166 @@ describe('the HTTP adapter answers as the SDK Express handlers do', () => {
     ]);
     expect(actual).toEqual(expected);
     expect(expected[4]?.status).toBe(404);
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: REST push-notification configs get the Express handler's answers
+   *   Given an agent card that offers push notifications, on Express and on the adapter
+   *   When each is asked to create, list, get and delete a task's push config, for a
+   *     known task, an unknown task and an unknown config
+   *   Then both answer with the same status, content type and body
+   * Requirement: docs/specs/issue-14/requirements.md R2.3
+   */
+  test('REST push-notification configs', async () => {
+    const [expected, actual] = await both(async (call, look) => {
+      const sent = await call(`${REST_PATH}/message:send`, post({ message: message('hi') }));
+      const id = await taskIdOf(sent);
+      const configs = `${REST_PATH}/tasks/${id}/pushNotificationConfigs`;
+      const remove: RequestInit = { method: 'DELETE', headers: { 'a2a-version': '1.0' } };
+      return [
+        await look(sent),
+        await look(await call(configs, post({ id: 'c1', url: 'https://hook.test/a', token: 't' }))),
+        await look(await call(configs, GET)),
+        await look(await call(`${configs}/c1`, GET)),
+        await look(await call(`${configs}/c2`, GET)),
+        await look(await call(`${configs}/c1`, remove)),
+        await look(await call(configs, GET)),
+        await look(
+          await call(
+            `${REST_PATH}/tasks/no-such-task/pushNotificationConfigs`,
+            post({ id: 'c1', url: 'https://hook.test/a' }),
+          ),
+        ),
+        await look(await call(`${REST_PATH}/tasks/no-such-task/pushNotificationConfigs`, GET)),
+      ];
+    });
+    expect(actual).toEqual(expected);
+    expect(expected.map((s: Seen) => s.status).slice(1, 6)).toEqual([201, 200, 200, 404, 204]);
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: push configs are refused when the card does not offer them
+   *   Given an agent card without push notifications, on Express and on the adapter
+   *   When each is asked to create, list, get and delete a push config
+   *   Then both refuse alike
+   * Requirement: docs/specs/issue-14/requirements.md R2.3
+   */
+  test('REST push-notification configs, not offered', async () => {
+    const [expected, actual] = await both(
+      async (call, look) => {
+        const sent = await call(`${REST_PATH}/message:send`, post({ message: message('hi') }));
+        const id = await taskIdOf(sent);
+        const configs = `${REST_PATH}/tasks/${id}/pushNotificationConfigs`;
+        return [
+          await look(await call(configs, post({ id: 'c1', url: 'https://hook.test/a' }))),
+          await look(await call(configs, GET)),
+          await look(await call(`${configs}/c1`, GET)),
+          await look(
+            await call(`${configs}/c1`, { method: 'DELETE', headers: { 'a2a-version': '1.0' } }),
+          ),
+        ];
+      },
+      { pushNotifications: false },
+    );
+    expect(actual).toEqual(expected);
+    expect(expected[0]?.body).toContain('PUSH_NOTIFICATION_NOT_SUPPORTED');
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: the extended agent card is served as Express serves it
+   *   Given one agent card that offers an extended card and one that does not
+   *   When each binding is asked for the extended agent card
+   *   Then both answer with the same status, content type and body
+   * Requirement: docs/specs/issue-14/requirements.md R2.3
+   */
+  test('REST extended agent card', async () => {
+    const extendedCard = {
+      ...buildAgentCard({
+        name: 'echo extended',
+        description: 'echoes more',
+        version: '0.0.0',
+        baseUrl: 'http://yaah.test',
+        commands: [],
+        durable: { mode: 'none', dashboardUrl: null },
+      }),
+    };
+    const ask = async (
+      call: Call,
+      look: (response: Response) => Promise<Seen>,
+    ): Promise<Seen[]> => [await look(await call(`${REST_PATH}/extendedAgentCard`, GET))];
+    const [offered, offeredAdapter] = await both(ask, { extendedCard });
+    const [refused, refusedAdapter] = await both(ask);
+    expect(offeredAdapter).toEqual(offered);
+    expect(refusedAdapter).toEqual(refused);
+    expect(offered[0]?.status).toBe(200);
+    expect(refused[0]?.status).not.toBe(200);
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: REST query, tenant, body and stream edge cases match Express
+   *   Given the SDK's Express REST handler and the adapter
+   *   When each is sent task lists filtered by status and page size, bad page sizes, a
+   *     negative history length, a tenant-prefixed send, a send with no body, a stream
+   *     that activates an extension and a stream that breaks after its first event
+   *   Then both answer with the same status, content type and body
+   * Requirement: docs/specs/issue-14/requirements.md R2.3
+   */
+  test('REST edge cases', async () => {
+    const [expected, actual] = await both(async (call, look) => {
+      const held = await call(`${REST_PATH}/message:send`, post({ message: message('hold') }));
+      const id = await taskIdOf(held);
+      const subscribed = await call(`${REST_PATH}/tasks/${id}:subscribe`, GET);
+      const opened = subscribed.status;
+      // The client goes away mid-stream: the adapter ends its source.
+      await subscribed.body?.cancel();
+      return [
+        await look(held),
+        { status: opened, contentType: subscribed.headers.get('content-type'), body: '' },
+        await look(
+          await call(
+            `${REST_PATH}/tasks?status=TASK_STATE_INPUT_REQUIRED&pageSize=5&includeArtifacts=true`,
+            GET,
+          ),
+        ),
+        await look(await call(`${REST_PATH}/tasks?status=6&pageSize=5`, GET)),
+        await look(await call(`${REST_PATH}/tasks?pageSize=abc`, GET)),
+        await look(await call(`${REST_PATH}/tasks?pageSize=101`, GET)),
+        await look(await call(`${REST_PATH}/tasks/${id}?historyLength=-1`, GET)),
+        await look(
+          await call(`${REST_PATH}/tenant-a/message:send`, post({ message: message('echo') })),
+        ),
+        await look(
+          await call(`${REST_PATH}/message:send`, { method: 'POST', headers: JSON_HEADERS }),
+        ),
+        await look(await call(`${REST_PATH}/message:stream`, post({ message: message('ext') }))),
+        await look(await call(`${REST_PATH}/message:stream`, post({ message: message('boom') }))),
+        await look(await call(`${REST_PATH}/tasks/${id}:cancel`, post({}))),
+      ];
+    });
+    expect(actual).toEqual(expected);
+    expect(expected[10]?.body).toContain('event: error');
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: a JSON-RPC stream that breaks after its first event ends as Express ends it
+   *   Given a task whose store fails once it is working, on Express and on the adapter
+   *   When each is sent SendStreamingMessage for it
+   *   Then both stream the same events, the last an error
+   * Requirement: docs/specs/issue-14/requirements.md R2.3
+   */
+  test('JSON-RPC stream that breaks', async () => {
+    const [expected, actual] = await both(async (call, look) => [
+      await look(
+        await call(JSONRPC_PATH, rpc('SendStreamingMessage', { message: message('boom') })),
+      ),
+    ]);
+    expect(actual).toEqual(expected);
+    expect(expected[0]?.body).toContain('store is down');
   });
 
   /**
