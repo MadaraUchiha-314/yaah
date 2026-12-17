@@ -145,3 +145,34 @@ export function sse<T>(
   }
   return new Response(body, { status: 200, headers });
 }
+
+/** Calls `done` once the response body has been sent in full, or the caller went away. */
+export function whenSent(response: Response, done: () => void): Response {
+  if (response.body === null) {
+    done();
+    return response;
+  }
+  const source: ReadableStream<Uint8Array> = response.body;
+  const reader = source.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller): Promise<void> {
+      try {
+        const chunk = await reader.read();
+        if (chunk.done) {
+          controller.close();
+          done();
+        } else {
+          controller.enqueue(chunk.value);
+        }
+      } catch (error) {
+        controller.error(error);
+        done();
+      }
+    },
+    async cancel(reason): Promise<void> {
+      done();
+      await reader.cancel(reason);
+    },
+  });
+  return new Response(body, response);
+}

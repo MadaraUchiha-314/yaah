@@ -113,7 +113,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 1
   - _Requirements:_ R2.3
   - _Test:_ T3(a) — `bun run test:workers`: parity per method (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `tasks/resubscribe`, REST equivalents, error shapes) (red→green)
-- [ ] 9. Session object
+- [x] 9. Session object
   - Validate the request's settings: schema, then task 3's rules. Start the harness on
     the `createBrowserHarness` path with the `workers.yml` composition, the request's
     configuration and its keys as `credentials`.
@@ -122,6 +122,9 @@ negative test that proves the boundary holds.
     open and no turn runs.
   - Recover open tasks on wake (existing `ctx.durable.recover`). Report task open and end
     to the admission object, with no task content.
+    _Done. Also: `nodejs_compat_do_not_populate_process_env`, so a user's `*_env` key
+    cannot read the operator's secrets from `process.env`; the lazily imported Temporal
+    path is aliased to a module that throws, since the rules refuse it anyway._
   - The agent card from the caller's configuration, with the Worker's public origin.
   - _Depends on:_ 2, 3, 4, 5, 6, 7, 8
   - _Requirements:_ R2.1–R2.6, R3.1–R3.5, R5.5, R5.6, R6.2, R6.3

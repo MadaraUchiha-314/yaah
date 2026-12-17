@@ -82,7 +82,7 @@ function decodeText(value: string, header: string, code: string): string {
   const bytes = fromBase64url(value);
   try {
     if (bytes !== null) {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
     }
   } catch {
     // Not UTF-8: refused below.

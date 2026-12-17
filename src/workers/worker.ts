@@ -1,13 +1,12 @@
 /**
  * The Worker of the Cloudflare build: the front. Paths outside the API are the web chat,
- * served from the assets binding. The API paths and the session object are placeholders
- * that later tasks fill.
+ * served from the assets binding. The API paths are a placeholder that the front task fills.
  */
-import { DurableObject } from 'cloudflare:workers';
-
 import type { AdmissionObject } from './admission.ts';
+import type { SessionObject } from './session.ts';
 
 export { AdmissionObject } from './admission.ts';
+export { SessionObject } from './session.ts';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -21,9 +20,6 @@ export interface Env {
 /** The API paths; `run_worker_first` in `wrangler.jsonc` lists the same ones. */
 const isApi = (path: string): boolean =>
   path === '/a2a' || path.startsWith('/a2a/') || path === '/.well-known/agent-card.json';
-
-/** One per browser key: runs the harness. A stub until the session task. */
-export class SessionObject extends DurableObject<Env> {}
 
 const worker: ExportedHandler<Env> = {
   fetch(request, env) {

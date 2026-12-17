@@ -3,6 +3,7 @@
  * module that drives the SDK's `Client`; everything else works against {@link McpSession},
  * so the reconnect logic can be tested without a server.
  */
+import type { FetchLike } from '@modelcontextprotocol/client';
 import { Client } from '@modelcontextprotocol/client';
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker';
 
@@ -49,6 +50,8 @@ export interface SessionOptions {
   readonly requestTimeoutMs: number;
   /** Process and header settings of a server added at run time. */
   readonly launch?: McpLaunch | undefined;
+  /** Replaces the global `fetch` of an http server's transport. */
+  readonly fetch?: FetchLike | undefined;
 }
 
 /** How this harness names itself to servers. */
@@ -68,7 +71,7 @@ export async function openSession(
   server: McpServerConfig,
   options: SessionOptions,
 ): Promise<McpSession> {
-  const transport = await createTransport(server, options.launch);
+  const transport = await createTransport(server, options.launch, options.fetch);
   const client = new Client(CLIENT_INFO, {
     jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
   });

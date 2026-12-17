@@ -1,7 +1,14 @@
 /** An agent reached over A2A with the official SDK client. */
 import type { AgentCard, Message, StreamResponse, Task } from '@a2a-js/sdk';
 import type { Client } from '@a2a-js/sdk/client';
-import { ClientFactory, ServiceParameters, withA2AExtensions } from '@a2a-js/sdk/client';
+import {
+  ClientFactory,
+  DefaultAgentCardResolver,
+  JsonRpcTransportFactory,
+  RestTransportFactory,
+  ServiceParameters,
+  withA2AExtensions,
+} from '@a2a-js/sdk/client';
 
 import { ConfigError } from '../../kernel/errors.ts';
 import { t } from '../../kernel/strings.ts';
@@ -20,6 +27,8 @@ export interface RemoteAgentInit {
   /** Used instead of the card's name and description, when given. */
   readonly name?: string | undefined;
   readonly description?: string | undefined;
+  /** Replaces the global `fetch` for the card and every call. */
+  readonly fetch?: typeof fetch | undefined;
 }
 
 function callOptions(options: AgentCallOptions = {}): {
@@ -80,7 +89,18 @@ export function assertInterfaceHosts(init: RemoteAgentInit, card: AgentCard): vo
  */
 export async function connectRemoteAgent(init: RemoteAgentInit): Promise<Agent> {
   const { base, path } = locate(init.url);
-  const client: Client = await new ClientFactory().createFromUrl(base, path);
+  const fetchImpl = init.fetch;
+  const factory =
+    fetchImpl === undefined
+      ? new ClientFactory()
+      : new ClientFactory({
+          transports: [
+            new JsonRpcTransportFactory({ fetchImpl }),
+            new RestTransportFactory({ fetchImpl }),
+          ],
+          cardResolver: new DefaultAgentCardResolver({ fetchImpl }),
+        });
+  const client: Client = await factory.createFromUrl(base, path);
   const card = await client.getAgentCard();
   assertInterfaceHosts(init, card);
   return agentOverClient(init, client, card, { type: 'remote', protocol: 'a2a', url: init.url });

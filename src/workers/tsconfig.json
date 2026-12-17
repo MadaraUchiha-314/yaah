@@ -1,11 +1,11 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "node"],
     "isolatedDeclarations": false,
     "declaration": false
   },
-  "files": ["worker.ts", "admission.ts", "env.d.ts"],
+  "files": ["worker.ts", "admission.ts", "session.ts", "composition.d.ts", "env.d.ts"],
   "include": [],
   "exclude": []
 }

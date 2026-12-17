@@ -3,9 +3,17 @@
   "name": "yaah",
   "main": "src/workers/worker.ts",
   "compatibility_date": "2026-12-10",
-  "compatibility_flags": ["nodejs_compat"],
+  // Not populating `process.env`: a user's `api_key_env` must not read the Worker's own
+  // variables or secrets, which `readCredential` would otherwise fall back to.
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_do_not_populate_process_env"],
   "build": {
     "command": "bun run build:worker",
+  },
+  // The composition `build:worker` resolved; `src/workers/composition.d.ts` types it.
+  "alias": {
+    "yaah-workers-composition": "./dist/worker/composition.js",
+    // Node-only modules a plugin imports lazily, kept out of the bundle (see the stub).
+    "./temporal/index.ts": "./src/workers/node-only.ts",
   },
   "assets": {
     "directory": "dist/worker/assets",
