@@ -150,6 +150,48 @@ To embed the harness in a page of your own, `@yaah/yaah/browser` exports
 `createBrowserHarness({ composition, config, credentials, setup })` and the in-memory
 transport; `HarnessSession.connect(harness.ctx.harnessTarget)` connects a surface to it.
 
+## Deploy on Cloudflare
+
+You can deploy yaah as one Cloudflare Worker from the dashboard, without editing a file
+or setting a secret:
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and choose **Create**.
+2. Choose **Connect GitHub** (Import a repository) and pick your copy of this repository.
+3. Deploy. Change no build setting; the repository's `wrangler.jsonc` holds them all.
+   Change the Worker's name only if Cloudflare asks.
+
+From a terminal, `npx wrangler deploy` does the same.
+
+You get a `https://yaah.<your-subdomain>.workers.dev` URL that serves the web chat and
+the A2A API on one origin. Each user opens it, enters their own model, providers and keys
+under **Settings**, and their browser keeps them. No key is stored in Cloudflare: the
+web chat sends the settings with each request, and the Worker holds them only while it
+serves that browser. Tasks are kept in Durable Objects and survive a Worker restart.
+
+Every push to another branch, such as a pull request, gets its own Preview URL. A
+Preview keeps its tasks apart from production's.
+
+**Optional operator settings.** None is needed to deploy.
+
+| Setting                          | Kind     | Default      | Does                                                                                                        |
+| -------------------------------- | -------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `YAAH_ACCESS_TOKEN`              | secret   | unset        | When set, the API needs `Authorization: Bearer <token>`. The web chat asks for it once per browser session. |
+| `YAAH_ALLOWED_ORIGINS`           | variable | unset        | Comma-separated origins allowed to call the API besides the Worker's own.                                   |
+| `YAAH_MAX_REQUESTS_PER_MINUTE`   | variable | `120`        | Requests per minute per client address. A user's settings can lower it, never raise it.                     |
+| `YAAH_MAX_OPEN_TASKS_PER_CALLER` | variable | `20`         | Open tasks per client address. A user's settings can lower it, never raise it.                              |
+| `YAAH_STORE`                     | variable | `production` | The prefix of every Durable Object name; Previews use `preview`. A new value starts with an empty store.    |
+
+Set the secret under the Worker's **Settings → Variables and Secrets**. A deploy writes
+the variables from `vars` (and `previews.vars`) in `wrangler.jsonc`, so change a
+variable there: a value set only in the dashboard is replaced by the next deploy.
+
+Without `YAAH_ACCESS_TOKEN` the API is open to anyone who has the URL and brings their
+own keys.
+
+**Plan.** The Worker uses only features of the Workers Free plan (SQLite-backed Durable
+Objects included). Whether one turn fits the Free plan's CPU limit of 10 ms per request
+is not yet measured. The Paid plan allows 30 s.
+
 ## Documentation
 
 | Where                                                     | What                                                          |
