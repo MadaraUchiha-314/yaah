@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { Context } from 'cordis';
 
 import { defaultConfig } from '../../kernel/config.ts';
@@ -7,16 +7,17 @@ import * as consoleLogger from './console-logger.ts';
 
 const KEY = 'sk-request-key-0123456789';
 
+// Swapped by hand: `spyOn` is bun-only, and this file also runs under vitest (test:node).
+const originalLog = console.log;
 afterEach(() => {
-  // oxlint-disable-next-line typescript/no-unsafe-call -- bun's mock registry
-  spyOn(console, 'log').mockRestore();
+  console.log = originalLog;
 });
 
 async function started(level: 'info' | 'warn'): Promise<{ ctx: Context; lines: string[] }> {
   const lines: string[] = [];
-  spyOn(console, 'log').mockImplementation((line: string) => {
+  console.log = (line: string): void => {
     lines.push(line);
-  });
+  };
   const config = defaultConfig();
   const ctx = new Context();
   ctx.provide('config', { ...config, o11y: { ...config.o11y, logLevel: level } });
