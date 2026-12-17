@@ -19,6 +19,8 @@ import type { BrowserComposition, BrowserEntry, BrowserPlugin } from '../harness
 
 /** The runtime a plugin must list in its `runtime` export to be part of a browser build. */
 export const BROWSER_RUNTIME = 'browser';
+/** The runtime a plugin must list to be part of the Cloudflare Workers build. */
+export const WORKERS_RUNTIME = 'workers';
 
 /** One plugin entry of a composition, with its includes followed. */
 export interface ResolvedEntry {
@@ -128,16 +130,17 @@ const pluginSchema = z.object({
 
 /**
  * Imports every entry's module and returns the plugins, refusing a module that says it
- * cannot run in a browser. A plugin says so by exporting the runtimes it needs:
+ * cannot run on `target` (a browser unless told otherwise; `workers` for `build:worker`). A plugin says so by exporting the runtimes it needs:
  * `export const runtime: readonly string[] = ['node']`. A plugin that exports no
  * `runtime` claims to run anywhere.
  *
  * @throws BrowserBuildError `browser.node-only` naming the first entry whose plugin does
- *   not list the browser, and `browser.not-a-plugin` for a module without `apply`.
+ *   not list `target`, and `browser.not-a-plugin` for a module without `apply`.
  */
 export async function loadBrowserEntries(
   entries: readonly ResolvedEntry[],
   load: LoadModule = importModule,
+  target: string = BROWSER_RUNTIME,
 ): Promise<BrowserEntry[]> {
   const loaded: BrowserEntry[] = [];
   for (const entry of entries) {
@@ -148,8 +151,8 @@ export async function loadBrowserEntries(
       throw new BrowserBuildError('browser.not-a-plugin', message, entry);
     }
     const { runtime, ...module } = plugin.data;
-    if (runtime !== undefined && !runtime.includes(BROWSER_RUNTIME)) {
-      const params = { entryId: entry.id, module: entry.name, runtime: runtime.join(', ') };
+    if (runtime !== undefined && !runtime.includes(target)) {
+      const params = { entryId: entry.id, module: entry.name, runtime: runtime.join(', '), target };
       throw new BrowserBuildError('browser.node-only', t('error.browser.node-only', params), entry);
     }
     loaded.push({
