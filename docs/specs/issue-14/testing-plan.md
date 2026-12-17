@@ -155,22 +155,28 @@ data. Screenshots are cropped to the page.
 
 ## Verification activities
 
-- [ ] T1, T12 — `bun run test:unit`
-- [ ] T2, T3, T8 — `bun run test:workers`
-- [ ] T4, T5, T9 — `bun run test:e2e:workers`
+- [x] T1, T12 — `bun run test:unit`
+- [x] T2, T3, T8 — `bun run test:workers`
+- [x] T4, T5, T9 — `bun run test:e2e:workers`
 - [ ] T7 — `npx wrangler deploy --dry-run --outdir dist/worker-dry`, plus CPU from the T11 deploy
-- [ ] T10 — `bun run check && bun run test:e2e && bun run build:browser`
+- [x] T10 — `bun run check && bun run test:e2e && bun run build:browser`
 - [ ] T11 — manual procedure above, on the operator's account, with the operator
 
 ## Verification results
 
-_Not yet executed._
+Run on 2026-12-16 at commit 37af172 (macOS), with CI on Linux for 7d9e51a, the last code commit: [run](https://github.com/MadaraUchiha-314/yaah/actions/runs/49945983341), all five PR checks green.
 
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
-| | | | |
+| T1, T12 | `bun run test:unit` | pass: 815 pass, 1 known macOS-only skills failure that passes on Linux CI; workers rules 87/87, settings 9/9, resolver 14/14 | [unit.md](evidence/unit.md) |
+| T2, T3, T8 | `bun run test:workers`; `bun test test/contract/http-adapter.test.ts` | pass: 47/47 on workerd; adapter parity 14/14 | [integration.md](evidence/integration.md) |
+| T4, T5, T9 | `bun run test:e2e:workers` | pass: 9/9, axe clean light and dark; screenshots compared by eye with the prototype | [e2e.md](evidence/e2e.md), [ui/](evidence/ui/), [flow capture](evidence/ui/first-visit-flow.webm) |
+| T7 (size) | `npx wrangler deploy --dry-run --outdir dist/worker-dry` | pass: 766 KiB gzipped, under 3 MB (Free) and 10 MB (Paid) | [plan-limits.md](evidence/plan-limits.md) |
+| T10 | `bun run check`; `bun run build:browser`; `bun run test:e2e` in CI | pass: 1310 pass, 2 known macOS-only failures that pass on Linux CI; browser build OK; CI green | [regression.md](evidence/regression.md) |
+| T7 (CPU) | Workers Logs on the T11 deploy | pending: needs the operator | — |
+| T11 | manual procedure above | pending: needs the operator | — |
 
-**Not executed:** —
+**Not executed:** T11 and the CPU half of T7 need the operator's Cloudflare account. They were asked for on [#14](https://github.com/MadaraUchiha-314/yaah/issues/14). The flow capture is a WebM, not a GIF: no GIF encoder is installed on the verification machine.
 
 ## Review comments
 
