@@ -176,6 +176,14 @@ export function knownHost(host: string, deps: GuardDeps): boolean {
   );
 }
 
+/** Whether a page at `origin` may call a server whose own origin is `own`. */
+export function originAllowed(origin: string, own: string, allowed: readonly string[]): boolean {
+  return origin === own || allowed.includes(origin);
+}
+
+/** The request headers an allowed origin may send. */
+export const CORS_HEADERS = 'Content-Type, A2A-Version, A2A-Extensions';
+
 /**
  * Rejects a request whose `Host` is not this listener's, and a browser request from an
  * origin that is neither the server's own nor allowed. A request without an `Origin`
@@ -197,13 +205,13 @@ export function originGuard(deps: GuardDeps): RequestHandler {
     }
     // The Host is now known to be this listener's, so the origin it implies is too.
     const own = `${request.protocol}://${host.toLowerCase()}`;
-    if (origin !== own && !deps.allowedOrigins.includes(origin)) {
+    if (!originAllowed(origin, own, deps.allowedOrigins)) {
       reject(response, 403, -32_600, t('server.origin-rejected', { origin }));
       return;
     }
     response.setHeader('Access-Control-Allow-Origin', origin);
     response.setHeader('Vary', 'Origin');
-    response.setHeader('Access-Control-Allow-Headers', 'Content-Type, A2A-Version, A2A-Extensions');
+    response.setHeader('Access-Control-Allow-Headers', CORS_HEADERS);
     response.setHeader('Access-Control-Expose-Headers', 'A2A-Extensions');
     if (request.method === 'OPTIONS') {
       response.status(204).end();
@@ -218,7 +226,7 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 /** The message a request body sends, whichever binding it uses. */
-function messageOf(body: unknown): Readonly<Record<string, unknown>> | null {
+export function messageOf(body: unknown): Readonly<Record<string, unknown>> | null {
   const fields = record(body);
   const params = record(fields['params']);
   const message = 'message' in params ? params['message'] : fields['message'];
@@ -227,7 +235,37 @@ function messageOf(body: unknown): Readonly<Record<string, unknown>> | null {
 
 /** Whether `part`, as JSON, is over `limit` bytes: UTF-8 bytes, not UTF-16 code units. */
 function tooLarge(part: unknown, limit: number): boolean {
-  return Buffer.byteLength(JSON.stringify(part), 'utf8') > limit;
+  return new TextEncoder().encode(JSON.stringify(part)).length > limit;
+}
+
+/** A limit a request breaks: the string key of its message, and the message. */
+export interface LimitRefusal {
+  readonly code: string;
+  readonly message: string;
+}
+
+/** The refusal `message` earns under the part limits (413), or null when within them. */
+export function partRefusal(
+  message: Readonly<Record<string, unknown>>,
+  limits: Pick<GuardLimits, 'maxParts' | 'maxPartBytes'>,
+): LimitRefusal | null {
+  const parts = Array.isArray(message['parts']) ? message['parts'] : [];
+  const refuse = (code: string, limit: number): LimitRefusal => ({
+    code,
+    message: t(code, { limit }),
+  });
+  if (parts.length > limits.maxParts) {
+    return refuse('server.limit.parts', limits.maxParts);
+  }
+  if (parts.some((part: unknown) => tooLarge(part, limits.maxPartBytes))) {
+    return refuse('server.limit.part-size', limits.maxPartBytes);
+  }
+  return null;
+}
+
+/** Whether `message` opens a task: it names none. */
+export function opensTask(message: Readonly<Record<string, unknown>>): boolean {
+  return typeof message['taskId'] !== 'string' || message['taskId'] === '';
 }
 
 /**
@@ -278,17 +316,12 @@ export function limitGuard(deps: GuardDeps): RequestHandler {
       next();
       return;
     }
-    const parts = Array.isArray(message['parts']) ? message['parts'] : [];
-    if (parts.length > limits.maxParts) {
-      reject(response, 413, -32_602, t('server.limit.parts', { limit: limits.maxParts }));
+    const refusal = partRefusal(message, limits);
+    if (refusal !== null) {
+      reject(response, 413, -32_602, refusal.message);
       return;
     }
-    if (parts.some((part: unknown) => tooLarge(part, limits.maxPartBytes))) {
-      reject(response, 413, -32_602, t('server.limit.part-size', { limit: limits.maxPartBytes }));
-      return;
-    }
-    const createsTask = typeof message['taskId'] !== 'string' || message['taskId'] === '';
-    if (!createsTask) {
+    if (!opensTask(message)) {
       next();
       return;
     }

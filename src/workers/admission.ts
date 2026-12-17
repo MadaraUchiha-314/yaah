@@ -36,12 +36,18 @@ export interface AdmitRequest {
   };
 }
 
-/** The answer: admitted, or refused with the server build's 429 JSON-RPC error. */
+/** The answer: admitted, or refused with the server build's 429 limit message. */
 export type Admitted =
   | { readonly ok: true }
-  | { readonly ok: false; readonly status: 429; readonly code: -32_000; readonly message: string };
+  | { readonly ok: false; readonly status: 429; readonly code: string; readonly message: string };
 
-const refuse = (message: string): Admitted => ({ ok: false, status: 429, code: -32_000, message });
+/** Refused with the server build's message, under its string key. */
+const refuse = (code: string, limit: number): Admitted => ({
+  ok: false,
+  status: 429,
+  code,
+  message: t(code, { limit }),
+});
 
 /** One per client address: counts its requests in the last minute and its open tasks. */
 export class AdmissionObject extends DurableObject<Env> {
@@ -61,14 +67,14 @@ export class AdmissionObject extends DurableObject<Env> {
     sql.exec('DELETE FROM requests WHERE at <= ?', now - MINUTE_MS);
     const recent = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM requests').one().n;
     if (recent >= maxRequestsPerMinute) {
-      return refuse(t('server.limit.rate', { limit: maxRequestsPerMinute }));
+      return refuse('server.limit.rate', maxRequestsPerMinute);
     }
     if (request.createsTask) {
       const open = sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM open_tasks').one().n;
       // shortcut: no slot is held between admission and the task's creation, so concurrent
       // creating requests can pass the same count; the per-minute limit still bounds them.
       if (open >= maxOpenTasksPerCaller) {
-        return refuse(t('server.limit.open-tasks', { limit: maxOpenTasksPerCaller }));
+        return refuse('server.limit.open-tasks', maxOpenTasksPerCaller);
       }
     }
     sql.exec('INSERT INTO requests (at) VALUES (?)', now);

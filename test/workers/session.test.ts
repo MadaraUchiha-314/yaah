@@ -1,6 +1,7 @@
-import { abortAllDurableObjects } from 'cloudflare:test';
+import { abortAllDurableObjects, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, test } from 'vitest';
 
+import type { SessionObject } from '../../src/workers/session.ts';
 import type { TaskView } from './support.ts';
 import {
   KEY,
@@ -219,5 +220,28 @@ describe('the session object', () => {
       expect(Object.keys(body)).toEqual(['code', 'message']);
     }
     expect(outbound.calls).toHaveLength(0);
+  });
+
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: the harness and its keys are dropped when idle
+   *   Given a browser whose turn has ended
+   *   When no request is open and no turn runs
+   *   Then the session object holds no harness, and so no key
+   *   And the next request starts it again and finds the task
+   * Requirement: docs/specs/issue-14/requirements.md R5.5
+   */
+  test('the harness and its keys are dropped when idle', async () => {
+    const browser = scriptedBrowser();
+    const task = await settledTask(browser, 'hi');
+    const running = (): Promise<boolean> =>
+      runInDurableObject(sessionOf(browser), (instance: SessionObject) => instance.harnessRunning);
+    // oxlint-disable-next-line no-await-in-loop -- polling
+    for (let attempt = 0; attempt < 200 && (await running()); attempt += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- polling
+      await sleep(5);
+    }
+    expect(await running()).toBe(false);
+    expect((await getTask(browser, task.id)).id).toBe(task.id);
   });
 });

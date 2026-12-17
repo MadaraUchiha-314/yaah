@@ -13,6 +13,7 @@
  * - Every outbound call goes through the guarded fetch. The keys reach nothing but the
  *   harness's memory: not storage, not the card, not the admission object, not a log.
  */
+import type { AgentCard } from '@a2a-js/sdk';
 import type { Context } from 'cordis';
 import { DurableObject } from 'cloudflare:workers';
 import { parse as parseToml } from 'smol-toml';
@@ -39,6 +40,7 @@ import { ConfigError, PluginLoadError, YaahError } from '../kernel/errors.ts';
 import { Redactor } from '../kernel/redactor.ts';
 import type { AdmissionObject } from './admission.ts';
 import { admissionName } from './admission.ts';
+import { DEFAULT_CARD_CONFIG, operatorLimits } from './front.ts';
 import { guardedFetch } from './guarded-fetch.ts';
 import { HeaderError, objectName, readSettingsHeaders, settingsDigest } from './headers.ts';
 import { a2aFetchHandler } from './http-adapter.ts';
@@ -94,12 +96,6 @@ function refusal(error: unknown, redactor: Redactor): Response {
   );
 }
 
-/** An operator limit from a Worker variable; one that is not a number sets no limit. */
-function operatorLimit(value: string): number {
-  const limit = Number(value);
-  return Number.isFinite(limit) ? limit : Number.POSITIVE_INFINITY;
-}
-
 /**
  * Checks a request's configuration and keys.
  *
@@ -118,10 +114,7 @@ async function checkSettings(
   if (issue !== undefined) {
     throw new ConfigError(issue.code, issue.message, CONFIG_FILE, issue.key);
   }
-  const config = withOperatorLimits(parsed, {
-    maxOpenTasksPerCaller: operatorLimit(env.YAAH_MAX_OPEN_TASKS_PER_CALLER),
-    maxRequestsPerMinute: operatorLimit(env.YAAH_MAX_REQUESTS_PER_MINUTE),
-  });
+  const config = withOperatorLimits(parsed, operatorLimits(env));
   const credentials = credentialsFor(config, given);
   return {
     config,
@@ -208,6 +201,28 @@ export class SessionObject extends DurableObject<Env> {
     } catch (error) {
       close();
       return refusal(error, redactor);
+    }
+  }
+
+  /** Whether a harness, and the keys it holds, is in memory (R5.5). */
+  get harnessRunning(): boolean {
+    return this.#running !== null;
+  }
+
+  /**
+   * The agent card for a caller without settings: the checked-in defaults with every
+   * model-provider entry disabled, on the Worker's public `origin`. The front calls it on
+   * an object of its own, which no browser key names.
+   */
+  async defaultCard(origin: string): Promise<AgentCard> {
+    this.#open += 1;
+    try {
+      const settings = await checkSettings(DEFAULT_CARD_CONFIG, {}, origin, this.env);
+      const { ctx } = await this.#harnessFor(settings, origin);
+      return ctx.a2a.cardFor(origin);
+    } finally {
+      this.#open -= 1;
+      void this.#settle();
     }
   }
 

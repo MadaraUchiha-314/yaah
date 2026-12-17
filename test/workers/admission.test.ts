@@ -31,7 +31,7 @@ describe('the admission object', () => {
     expect(await flooder.admit({ createsTask: false, limits })).toEqual({
       ok: false,
       status: 429,
-      code: -32_000,
+      code: 'server.limit.rate',
       message: 'Too many requests. At most 3 per minute.',
     });
     expect(await admission('198.51.100.9').admit({ createsTask: false, limits })).toEqual({
@@ -57,7 +57,7 @@ describe('the admission object', () => {
     expect(await caller.admit({ createsTask: true, limits: roomy })).toEqual({
       ok: false,
       status: 429,
-      code: -32_000,
+      code: 'server.limit.open-tasks',
       message: 'This caller has 2 open tasks already. Complete or cancel one first.',
     });
     expect(await caller.admit({ createsTask: false, limits: roomy })).toEqual({ ok: true });

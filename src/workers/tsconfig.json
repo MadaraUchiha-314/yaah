@@ -5,7 +5,7 @@
     "isolatedDeclarations": false,
     "declaration": false
   },
-  "files": ["worker.ts", "admission.ts", "session.ts", "composition.d.ts", "env.d.ts"],
+  "files": ["worker.ts", "admission.ts", "session.ts", "front.ts", "composition.d.ts", "env.d.ts"],
   "include": [],
   "exclude": []
 }

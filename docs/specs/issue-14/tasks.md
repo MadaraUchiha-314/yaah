@@ -135,7 +135,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 1, 3
   - _Requirements:_ R6.6
   - _Test:_ T8 — `bun run test:workers`: `a flood is refused by client address` (429 before the session object; a forged `X-Forwarded-For` ignored) (red→green)
-- [ ] 11. Front
+- [x] 11. Front
   - The server build's guard chain over the Fetch API, reusing the rule functions in
     `src/app/api-server/guards.ts`: origin rule plus `YAAH_ALLOWED_ORIGINS`; the access
     token (`Authorization: Bearer`, SHA-256 digests compared with `timingSafeEqual`);
@@ -144,6 +144,8 @@ negative test that proves the boundary holds.
     object named by task 4.
   - The default agent card without settings headers: checked-in defaults, every
     model-provider entry disabled.
+    _Done. The default card comes from a session object named `<YAAH_STORE>:card`, a
+    name no browser key can produce. The front drops `Authorization` before forwarding._
   - _Depends on:_ 4, 9, 10
   - _Requirements:_ R2.2, R4.2, R6.4, R6.5, R1.5
   - _Test:_ T2 — `the card lists the Worker's own origin`; `two browsers cannot see each other's tasks`; `the access token is enforced only when set`; `preview and production stores do not meet`. T8 — `another browser's task does not exist`; `a missing or wrong token is refused`; `a cross-origin page is refused`; `missing client address or browser key is refused`; `an oversized header is refused`; `admission unavailable refuses with 503` (red→green)

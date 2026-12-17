@@ -5,10 +5,13 @@
  * The session object runs in the tests' own isolate, so replacing `globalThis.fetch` and
  * `console.log` here reaches it: the guarded fetch calls the global `fetch` late.
  */
+import { createExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach } from 'vitest';
 
 import { encodeHeader } from '../../src/workers/headers.ts';
+import type { Env } from '../../src/workers/worker.ts';
+import worker from '../../src/workers/worker.ts';
 
 /** The fake key of the testing plan. Not a secret: the abuse-1 test greps for it. */
 export const KEY = 'sk-test-issue14';
@@ -144,6 +147,49 @@ export async function until(ready: () => boolean): Promise<void> {
     // oxlint-disable-next-line no-await-in-loop -- polling
     await sleep(5);
   }
+}
+
+/**
+ * Sends a request to the Worker entry, as the network would, with `vars` over its env.
+ * The scenarios that are not about the flood lift the per-minute limit, since they poll.
+ */
+export function viaWorker(
+  path: string,
+  init: RequestInit = {},
+  vars: Partial<Env> = {},
+): Promise<Response> {
+  const request = new Request(`${ORIGIN}${path}`, init);
+  const fetch = worker.fetch;
+  if (fetch === undefined) {
+    throw new Error('the Worker has no fetch handler');
+  }
+  return Promise.resolve(
+    fetch(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test request has no cf properties
+      request as Parameters<typeof fetch>[0],
+      { ...env, YAAH_MAX_REQUESTS_PER_MINUTE: '100000', ...vars },
+      createExecutionContext(),
+    ),
+  );
+}
+
+/** A JSON-RPC call of `browser` through the Worker entry. */
+export function frontRpc(
+  browser: Browser,
+  method: string,
+  params: unknown,
+  vars: Partial<Env> = {},
+): Promise<Response> {
+  rpcId += 1;
+  return viaWorker(
+    '/a2a',
+    {
+      method: 'POST',
+      headers: { ...headersOf(browser), 'content-type': 'application/json', 'a2a-version': '1.0' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: rpcId, method, params }),
+    },
+    vars,
+  );
 }
 
 /** Reads the task through GetTask. */
