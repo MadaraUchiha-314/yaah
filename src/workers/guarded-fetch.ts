@@ -2,6 +2,10 @@
  * The guarded fetch: every outbound call the harness makes on a Worker goes through it
  * (providers, MCP clients, A2A sub-agents). It allows only `https:` URLs whose origin is
  * not the Worker's own, and follows redirects itself so that every hop is checked again.
+ *
+ * The caller's `redirect` is honoured: `error` throws on a redirect, and `manual` returns
+ * the redirect unfollowed — how the MCP client follows same-origin redirects only, calling
+ * this fetch again for each hop.
  */
 import type { FetchLike } from '../harness/models/llm/openai/content.ts';
 import { YaahError } from '../kernel/errors.ts';
@@ -25,7 +29,8 @@ function refuse(url: URL): never {
  * A `fetch` for the harness on the Worker at `ownOrigin`.
  *
  * @throws YaahError `config.url-refused` before any call to a refused URL, first or
- *   redirected; `fetch.too-many-redirects` after {@link MAX_REDIRECTS} redirects.
+ *   redirected; `fetch.too-many-redirects` after {@link MAX_REDIRECTS} redirects;
+ *   `fetch.redirected` on a redirect when the caller asked for `redirect: 'error'`.
  */
 export function guardedFetch(ownOrigin: string, fetchImpl: FetchLike = fetch): FetchLike {
   return async (input, init) => {
@@ -34,9 +39,12 @@ export function guardedFetch(ownOrigin: string, fetchImpl: FetchLike = fetch): F
     if (raw === null || !isAllowedUrl(raw.href, ownOrigin)) {
       refuse(raw ?? new URL('invalid:'));
     }
+    // Read here, not from the Request: workerd's Request refuses `redirect: 'error'`.
+    const { redirect: asked, ...rest } = init ?? {};
+    const mode = asked ?? (input instanceof Request ? input.redirect : 'follow');
     // Two calls: Bun's Request type has no overload for a URL or for the union.
     const first =
-      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+      input instanceof Request ? new Request(input, rest) : new Request(String(input), rest);
     // Buffered once, so a 307 or 308 can send it again. Outbound bodies are small JSON.
     const body = first.body === null ? null : await first.arrayBuffer();
     let url = new URL(first.url);
@@ -56,8 +64,11 @@ export function guardedFetch(ownOrigin: string, fetchImpl: FetchLike = fetch): F
         signal: first.signal,
       });
       const location = response.headers.get('location');
-      if (!REDIRECTS.has(response.status) || location === null) {
+      if (!REDIRECTS.has(response.status) || location === null || mode === 'manual') {
         return response;
+      }
+      if (mode === 'error') {
+        throw new YaahError('fetch.redirected', t('error.fetch.redirected'));
       }
       if (hop === MAX_REDIRECTS) {
         throw new YaahError('fetch.too-many-redirects', t('error.fetch.too-many-redirects'));

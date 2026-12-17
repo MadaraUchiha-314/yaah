@@ -134,4 +134,56 @@ describe('guardedFetch', () => {
     expect(error instanceof YaahError ? error.code : '').toBe('fetch.too-many-redirects');
     expect(net.calls.length).toBe(MAX_REDIRECTS + 1);
   });
+
+  describe("honours the caller's redirect mode", () => {
+    const routes = (): Record<string, () => Response> => ({
+      'https://api.example/old': redirect('https://api2.example/new', 307),
+      'https://api.example/to-http': redirect('http://api.example/v1'),
+      'https://api2.example/new': () => new Response('moved'),
+    });
+
+    test("'manual' returns the redirect unfollowed, as the MCP client asks", async () => {
+      const net = network(routes());
+      const fetcher = guardedFetch(ORIGIN, net.fetch);
+      for (const url of ['https://api.example/old', 'https://api.example/to-http']) {
+        // oxlint-disable-next-line no-await-in-loop -- one call after the other
+        const response = await fetcher(url, { redirect: 'manual' });
+        expect(response.status).toBe(url.endsWith('old') ? 307 : 302);
+      }
+      expect(net.calls.map((call) => call.url)).toEqual([
+        'https://api.example/old',
+        'https://api.example/to-http',
+      ]);
+    });
+
+    test("'manual' on a Request input is honoured too", async () => {
+      const net = network(routes());
+      const request = new Request('https://api.example/old', { redirect: 'manual' });
+      expect((await guardedFetch(ORIGIN, net.fetch)(request)).status).toBe(307);
+      expect(net.calls).toHaveLength(1);
+    });
+
+    test("'error' throws on a redirect, and calls nothing else", async () => {
+      const net = network(routes());
+      const error = await failure(
+        guardedFetch(ORIGIN, net.fetch)('https://api.example/old', { redirect: 'error' }),
+      );
+      expect(error instanceof YaahError ? error.code : '').toBe('fetch.redirected');
+      expect(net.calls).toHaveLength(1);
+      const plain = await guardedFetch(ORIGIN, net.fetch)('https://api2.example/new', {
+        redirect: 'error',
+      });
+      expect(await plain.text()).toBe('moved');
+    });
+
+    test("'follow' follows, still refusing a refused hop", async () => {
+      const net = network(routes());
+      const fetcher = guardedFetch(ORIGIN, net.fetch);
+      const response = await fetcher('https://api.example/old', { redirect: 'follow' });
+      expect(await response.text()).toBe('moved');
+      const error = await failure(fetcher('https://api.example/to-http', { redirect: 'follow' }));
+      expect(error instanceof YaahError ? error.code : '').toBe(URL_REFUSED);
+      expect(net.calls.some((call) => call.url.startsWith('http:'))).toBe(false);
+    });
+  });
 });
