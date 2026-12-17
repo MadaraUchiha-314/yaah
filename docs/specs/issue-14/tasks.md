@@ -55,7 +55,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ none
   - _Requirements:_ R1.1, R1.2, R1.5, R4.1
   - _Test:_ T2 — `bun run test:workers`, `Scenario: the root path serves the web chat` (red→green). The `Workers Builds: yaah` check on PR #15 also turns green.
-- [ ] 2. `workers.yml` composition and the resolver step of `build:worker`
+- [x] 2. `workers.yml` composition and the resolver step of `build:worker`
   - `src/compositions/workers.yml`: `browser.yml` with `core`, `harness-target` and the
     logger entries changed, per design §Session object.
   - `build:worker` resolves it with the shared resolver in `src/browser/build/resolve.ts`
@@ -81,7 +81,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ none
   - _Requirements:_ R5.5, R6.2, R1.5
   - _Test:_ T1 — `bun run test:unit`: caps, malformed input, non-string credential values, digest changes with config or key, object name differs by `YAAH_STORE` (red→green)
-- [ ] 5. Guarded fetch
+- [x] 5. Guarded fetch
   - Every outbound call from the harness (providers, MCP, sub-agents, speech) goes
     through it. It allows only `https:` URLs whose origin is not the Worker's own, and
     re-checks every redirect hop.
@@ -97,16 +97,19 @@ negative test that proves the boundary holds.
   - _Depends on:_ none
   - _Requirements:_ R7.1, R7.2, R6.3
   - _Test:_ T1 — `bun run test:unit`: a registered key in a log line or error is redacted (red→green)
-- [ ] 7. Durable Object SQL adapter for the persistence stores
+- [x] 7. Durable Object SQL adapter for the persistence stores
   - Implement the `SqlDatabase` interface (`src/harness/core/sql.ts`) over the object's
     SQLite storage. Map `transaction()` onto the object's synchronous transaction.
   - A `core` entry that opens the five stores on it.
   - _Depends on:_ 1
   - _Requirements:_ R3.1, R3.2, R3.3
   - _Test:_ T3(b) — `bun run test:workers`: `test/contract/persistence.test.ts` cases run against the adapter (red→green)
-- [ ] 8. HTTP adapter: `Request` → A2A SDK transport handlers → `Response`
+- [x] 8. HTTP adapter: `Request` → A2A SDK transport handlers → `Response`
   - JSON-RPC (`/a2a`), REST (`/a2a/rest`) and SSE streams, with the same responses as
     the SDK's Express handlers.
+    _Done: the parity test is `test/contract/http-adapter.test.ts`, run by `bun run test`
+    and `test:node`. The adapter uses the Fetch API only, so it needs no workerd; the
+    Worker scenarios of task 9 exercise it there._
   - _Depends on:_ 1
   - _Requirements:_ R2.3
   - _Test:_ T3(a) — `bun run test:workers`: parity per method (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `tasks/resubscribe`, REST equivalents, error shapes) (red→green)
@@ -123,7 +126,7 @@ negative test that proves the boundary holds.
   - _Depends on:_ 2, 3, 4, 5, 6, 7, 8
   - _Requirements:_ R2.1–R2.6, R3.1–R3.5, R5.5, R5.6, R6.2, R6.3
   - _Test:_ T2 — `bun run test:workers`: `a message streams a reply through the Worker`; `a task survives the session object being restarted`; `an interrupted turn resumes on the next request`; `two requests for one task run one after the other`; `a missing provider key is reported by name`; `a setting not on Workers is refused by name`. T8: `a key never reaches storage or logs`; `a key echoed in a provider error is redacted` (red→green)
-- [ ] 10. Admission object
+- [x] 10. Admission object
   - Per `CF-Connecting-IP`: a one-minute request count and the ids of open tasks, each
     paired with its session object. Refuse with the existing 429 errors.
   - _Depends on:_ 1, 3
