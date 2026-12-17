@@ -20,6 +20,9 @@ const config: ViteUserConfig = defineConfig({
   },
   test: {
     include: ['test/workers/**/*.test.ts'],
+    // A file's first call cold-starts workerd and its Durable Objects; on a busy CI
+    // runner that alone has passed the 5 s default.
+    testTimeout: 30_000,
   },
 });
 
