@@ -17,6 +17,8 @@ export interface TaskHeaderProps {
   readonly busy: boolean;
   readonly onComplete: () => void;
   readonly onCancel: () => void;
+  /** Opens the settings (the workers build); without it there is no Settings button. */
+  readonly onSettings?: (() => void) | undefined;
 }
 
 /** The link to show, or null: only `http:` and `https:` addresses are linked. */
@@ -47,6 +49,11 @@ export function TaskHeader(props: TaskHeaderProps): ReactNode {
         </h1>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
+        {props.onSettings !== undefined && (
+          <Button variant="ghost" size="sm" onClick={props.onSettings}>
+            {t('web.settings.open')}
+          </Button>
+        )}
         {link !== null && (
           <a
             href={link}

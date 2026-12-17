@@ -16,6 +16,7 @@ One plugin listens to requests, the inbox, every step and every command, and rec
 - The system SHALL NOT put message content on spans or in log records.
 - Every log record and span attribute SHALL pass through the redactor, as do errors returned to callers, content written to a conversation (text, data and file parts), artifacts, and a failing step's error — message, stack and causes — before it is recorded by Temporal.
 - WHEN `yaah` runs with the terminal chat THEN the log SHALL go to a file (`~/.yaah/logs/yaah.log` unless configured), since the terminal belongs to the chat.
+- WHERE yaah runs on the workers build, a console logger SHALL write the same records, through the same redactor with the request's keys registered, to the console, where Workers Logs collects them. It opens no spans. Workers invocation logs are off, because they would record the headers that carry the keys.
 
 ## Design
 
@@ -24,6 +25,7 @@ One plugin listens to requests, the inbox, every step and every command, and rec
 
 ## History
 
-| Work item | What changed | Links                                  |
-| --------- | ------------ | -------------------------------------- |
-| issue-3   | Introduced.  | [spec](../specs/issue-3/), PR #12, #13 |
+| Work item | What changed                          | Links                                  |
+| --------- | ------------------------------------- | -------------------------------------- |
+| issue-3   | Introduced.                           | [spec](../specs/issue-3/), PR #12, #13 |
+| issue-14  | Console logging on the workers build. | [spec](../specs/issue-14/), PR #15     |

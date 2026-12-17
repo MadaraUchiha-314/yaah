@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '../../../kernel/strings.ts';
 import { ChatScreen } from './chat.tsx';
+import { Button } from './components/ui/button.tsx';
 import type { ChatSession, SpeechPlayer } from './use-chat.ts';
 
 /** Props of {@link App}. */
@@ -11,6 +12,8 @@ export interface AppProps {
   readonly connect: () => Promise<ChatSession>;
   /** Plays spoken answers; without one the chat is silent. */
   readonly player?: SpeechPlayer | undefined;
+  /** Opens the settings (the workers build); without it the chat offers none. */
+  readonly onSettings?: (() => void) | undefined;
 }
 
 type Connection =
@@ -19,7 +22,7 @@ type Connection =
   | { readonly status: 'failed'; readonly reason: string };
 
 /** The application: connects once, then shows the chat — or says why it cannot. */
-export function App({ connect, player }: AppProps): ReactNode {
+export function App({ connect, player, onSettings }: AppProps): ReactNode {
   const [connection, setConnection] = useState<Connection>({ status: 'connecting' });
   useEffect(() => {
     let current = true;
@@ -42,16 +45,23 @@ export function App({ connect, player }: AppProps): ReactNode {
     };
   }, [connect]);
   if (connection.status === 'ready') {
-    return <ChatScreen session={connection.session} player={player} />;
+    return <ChatScreen session={connection.session} player={player} onSettings={onSettings} />;
   }
   return (
     <main className="grid h-dvh place-items-center p-6 text-center text-sm text-muted-foreground">
       {connection.status === 'connecting' ? (
         <p role="status">{t('web.connecting')}</p>
       ) : (
-        <p role="alert" className="text-destructive">
-          {t('web.error.connect', { reason: connection.reason })}
-        </p>
+        <div className="grid justify-items-center gap-3">
+          <p role="alert" className="text-destructive">
+            {t('web.error.connect', { reason: connection.reason })}
+          </p>
+          {onSettings !== undefined && (
+            <Button variant="outline" onClick={onSettings}>
+              {t('web.settings.open')}
+            </Button>
+          )}
+        </div>
       )}
     </main>
   );

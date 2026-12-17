@@ -18,6 +18,7 @@
 
 - [design.md — Composition (browser)](../specs/issue-3/design.md#composition)
 - `src/browser/`, `scripts/build-browser.ts`
+- The [workers build](workers-build.md) runs this same harness path inside a Durable Object.
 - Known gaps: no A2UI and no logging in the tab; exercised against a stubbed model endpoint in Chromium only.
 
 ## History

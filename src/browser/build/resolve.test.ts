@@ -11,11 +11,14 @@ import {
   loadBrowserEntries,
   readPrompts,
   resolveBrowserComposition,
+  WORKERS_RUNTIME,
 } from './resolve.ts';
 
 const at = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const FIXTURES = at('../../../test/fixtures/compositions/browser/');
 const BROWSER_YML = at('../../compositions/browser.yml');
+const WORKERS_YML = at('../../compositions/workers.yml');
+const WORKERS_FIXTURES = at('../../../test/fixtures/compositions/workers/');
 const PROMPTS = at('../../prompts');
 
 async function failure(work: Promise<unknown>): Promise<unknown> {
@@ -163,6 +166,62 @@ describe('loadBrowserEntries', () => {
       'browser.not-a-plugin',
       'odd',
     ]);
+  });
+});
+
+describe('the workers build', () => {
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: a Node-only plugin fails the workers build by name
+   *   Given a workers composition that includes the Node-only o11y plugin
+   *   When build:worker resolves it and checks each plugin for the workers runtime
+   *   Then it fails before deploy, and the error names the entry's id and the module
+   * Requirement: docs/specs/issue-14/requirements.md R1.3
+   */
+  test('a Node-only plugin fails the workers build by name', async () => {
+    const entries = await resolveBrowserComposition(`${WORKERS_FIXTURES}with-node-only.yml`);
+    const error = await failure(loadBrowserEntries(entries, undefined, WORKERS_RUNTIME));
+    expect(error).toBeInstanceOf(BrowserBuildError);
+    if (!(error instanceof BrowserBuildError)) {
+      return;
+    }
+    expect([error.code, error.entryId, error.module]).toEqual([
+      'browser.node-only',
+      'o11y',
+      '../../../../src/app/o11y/index.ts',
+    ]);
+    expect(error.message).toContain('Entry o11y names "../../../../src/app/o11y/index.ts"');
+    expect(error.message).toContain('cannot be part of the workers build');
+  });
+
+  test('refuses a browser-only plugin, and accepts one that lists workers', async () => {
+    const entry = (id: string): ResolvedEntry => ({
+      id,
+      name: `@example/${id}`,
+      module: `@example/${id}`,
+      declaredIn: 'memory.yml',
+    });
+    const apply = (): void => undefined;
+    const modules: Record<string, unknown> = {
+      tab: { apply, runtime: ['browser'] },
+      edge: { apply, runtime: ['browser', 'workers'] },
+    };
+    const load = (asked: ResolvedEntry): Promise<unknown> => Promise.resolve(modules[asked.id]);
+    const error = await failure(loadBrowserEntries([entry('tab')], load, WORKERS_RUNTIME));
+    expect(error instanceof BrowserBuildError ? [error.code, error.entryId] : []).toEqual([
+      'browser.node-only',
+      'tab',
+    ]);
+    const loaded = await loadBrowserEntries([entry('edge')], load, WORKERS_RUNTIME);
+    expect(loaded.map((item) => item.id)).toEqual(['edge']);
+  });
+
+  test('the shipped workers composition loads, with the console logger for o11y', async () => {
+    const entries = await resolveBrowserComposition(WORKERS_YML);
+    const loaded = await loadBrowserEntries(entries, undefined, WORKERS_RUNTIME);
+    expect(loaded.find((item) => item.id === 'o11y')?.plugin.name).toBe('console-logger');
+    expect(loaded.find((item) => item.id === 'core')?.name).toBe('../workers/plugins/core.ts');
+    expect(loaded.map((item) => item.id)).toContain('harness-target');
   });
 });
 

@@ -40,7 +40,8 @@ export interface TemporalDeps {
 }
 
 /** The workflow bundle's entry file. */
-const WORKFLOWS_PATH = fileURLToPath(new URL('./workflow.ts', import.meta.url));
+// `.href`: the Workers typecheck has two `URL` types, and a string satisfies both.
+const WORKFLOWS_PATH = fileURLToPath(new URL('./workflow.ts', import.meta.url).href);
 
 /** The Temporal implementation of {@link DurableExecution}. */
 export class TemporalDurable implements DurableExecution {

@@ -28,6 +28,8 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
+      - name: Cloudflare Worker tests (local Workers runtime)
+        run: bun run test:workers
       - run: bun run build
       - name: Run the built package on Node
         run: bun --config=bunfig.plain.toml test test/package
@@ -35,6 +37,8 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - name: Web UI end-to-end and accessibility tests
         run: bun run test:e2e
+      - name: Web chat on the Worker (wrangler dev), end-to-end and accessibility
+        run: bun run test:e2e:workers
 
   node:
     name: tests on Node ${{ matrix.node }}

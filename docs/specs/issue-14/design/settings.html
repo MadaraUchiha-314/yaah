@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yaah on Workers — Settings and access token (prototype, issue-14)</title>
+<style>
+/* Tokens copied from src/surface/renderer/web/styles.css (shadcn neutral + yaah's attention/ok). */
+:root{color-scheme:light;--radius:.625rem;--background:#fff;--foreground:#0a0a0a;--card:#fff;--primary:#171717;--primary-foreground:#fafafa;--secondary:#f5f5f5;--muted:#f5f5f5;--muted-foreground:#5f5f5f;--destructive:#b91c1c;--border:#e5e5e5;--input:#d4d4d4;--ring:#737373;--attention:#9a4a06;--attention-soft:#fef3e2;--ok:#166534;--ok-soft:#e7f6ec;--font:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--background:#0a0a0a;--foreground:#fafafa;--card:#111;--primary:#fafafa;--primary-foreground:#171717;--secondary:#1c1c1c;--muted:#1c1c1c;--muted-foreground:#a3a3a3;--destructive:#fca5a5;--border:#2a2a2a;--input:#3a3a3a;--ring:#8a8a8a;--attention:#f5b455;--attention-soft:#33240b;--ok:#86efac;--ok-soft:#10301c}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--font);background:var(--background);color:var(--foreground)}
+.proto-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.5rem 1rem;border-bottom:1px dashed var(--border);font-size:13px;color:var(--muted-foreground)}
+.proto-bar strong{color:var(--foreground)}
+header.app{display:flex;justify-content:space-between;align-items:center;padding:.75rem 1rem;border-bottom:1px solid var(--border)}
+header.app h1{font-size:1rem;margin:0}
+main{max-width:44rem;margin:0 auto;padding:1rem}
+button{font:inherit;border-radius:calc(var(--radius) - 2px);border:1px solid var(--input);background:var(--background);color:var(--foreground);padding:.4rem .8rem;cursor:pointer}
+button.primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+button.danger{color:var(--destructive);border-color:var(--destructive)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.notice{border:1px solid var(--attention);background:var(--attention-soft);color:var(--attention);border-radius:var(--radius);padding:.6rem .8rem;margin-bottom:1rem}
+.ok{border:1px solid var(--ok);background:var(--ok-soft);color:var(--ok);border-radius:var(--radius);padding:.6rem .8rem;margin-bottom:1rem}
+.errors{border:1px solid var(--destructive);border-radius:var(--radius);padding:.6rem .8rem;margin-bottom:1rem}
+.errors h2{font-size:.95rem;margin:0 0 .3rem;color:var(--destructive)}
+.errors ul{margin:0;padding-left:1.2rem}
+.errors a{color:var(--destructive)}
+[role=tablist]{display:flex;gap:.25rem;border-bottom:1px solid var(--border);margin-bottom:1rem}
+[role=tab]{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:.5rem .75rem}
+[role=tab][aria-selected=true]{border-bottom-color:var(--foreground);font-weight:600}
+fieldset{border:1px solid var(--border);border-radius:var(--radius);padding:.75rem 1rem;margin:0 0 1rem}
+legend{font-weight:600;padding:0 .3rem}
+details{border:1px solid var(--border);border-radius:var(--radius);margin:0 0 .6rem}
+summary{padding:.6rem 1rem;cursor:pointer;font-weight:600}
+details>div{padding:0 1rem .75rem}
+.field{display:grid;gap:.2rem;margin:.5rem 0}
+label{font-weight:500}
+.hint{font-size:13px;color:var(--muted-foreground)}
+.err{font-size:13px;color:var(--destructive)}
+input,select,textarea{font:inherit;color:inherit;background:var(--background);border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);padding:.4rem .55rem;width:100%;max-width:100%}
+input[aria-invalid=true]{border-color:var(--destructive)}
+textarea{font-family:var(--mono);font-size:13px;min-height:22rem}
+.row{display:flex;gap:.5rem;align-items:center}
+.row>input{flex:1}
+.off{opacity:.75}
+.badge{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:0 .45rem;color:var(--muted-foreground)}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;margin-top:1rem}
+dialog{border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);max-width:min(26rem,92vw);padding:1.25rem}
+dialog::backdrop{background:rgb(0 0 0 / .45)}
+dialog h2{margin:0 0 .4rem;font-size:1.05rem}
+@media (prefers-reduced-motion:no-preference){details[open]>div{animation:fade .15s ease-out}@keyframes fade{from{opacity:0}to{opacity:1}}}
+@media (max-width:30rem){main{padding:.75rem}.actions{flex-direction:column}.actions>div{display:flex;flex-direction:column;gap:.5rem}}
+</style>
+</head>
+<body>
+<div class="proto-bar" aria-label="Prototype controls">
+  <strong>Prototype</strong> · show state:
+  <button type="button" data-state="first">First visit</button>
+  <button type="button" data-state="errors">Save with errors</button>
+  <button type="button" data-state="saved">Saved</button>
+  <button type="button" data-state="token">Access-token dialog</button>
+</div>
+
+<header class="app">
+  <span style="font-weight:600">yaah</span>
+  <button type="button">Back to chat</button>
+</header>
+
+<main>
+  <h1 style="font-size:1.35rem;margin:.25rem 0 1rem" id="title" tabindex="-1">Settings</h1>
+
+  <p class="notice" id="first-notice" role="status">No model is configured yet. Choose a provider and add your key to start chatting. Your settings and keys stay in this browser.</p>
+  <div class="ok" id="saved-notice" role="status" hidden>Settings saved in this browser. They are sent with each request and never stored on the server.</div>
+
+  <div class="errors" id="error-summary" tabindex="-1" hidden>
+    <h2>3 settings need attention</h2>
+    <ul>
+      <li><a href="#p-compat-url">providers.my-proxy.base_url</a>: only https: URLs are allowed (config.url-refused).</li>
+      <li><a href="#mcp-1">mcp.servers.files</a>: stdio MCP servers do not run on Workers (config.not-on-workers).</li>
+      <li><a href="#lim-iter">limits.max_iterations</a>: must be an integer of at least 1.</li>
+    </ul>
+  </div>
+
+  <div role="tablist" aria-label="Settings view">
+    <button role="tab" id="tab-form" aria-controls="panel-form" aria-selected="true">Form</button>
+    <button role="tab" id="tab-toml" aria-controls="panel-toml" aria-selected="false" tabindex="-1">TOML</button>
+  </div>
+
+  <section id="panel-form" role="tabpanel" aria-labelledby="tab-form">
+    <fieldset>
+      <legend>Model</legend>
+      <div class="field">
+        <label for="model-llm">Model (<code>model.llm</code>)</label>
+        <input id="model-llm" value="" placeholder="provider/model, e.g. anthropic/claude-sonnet-5-5" aria-describedby="model-llm-hint">
+        <span class="hint" id="model-llm-hint">The provider before the slash must be configured below.</span>
+      </div>
+      <div class="field">
+        <label for="model-effort">Effort (<code>model.effort</code>)</label>
+        <select id="model-effort"><option>low</option><option selected>medium</option><option>high</option></select>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Providers</legend>
+      <div class="field"><label for="p-openai-url">OpenAI <code>base_url</code> (optional)</label><input id="p-openai-url" placeholder="https://api.openai.com/v1"></div>
+      <div class="field"><label for="p-anth-url">Anthropic <code>base_url</code> (optional)</label><input id="p-anth-url" placeholder="https://api.anthropic.com"></div>
+      <div class="field">
+        <label for="p-compat-url">OpenAI-compatible provider “my-proxy” <code>base_url</code></label>
+        <input id="p-compat-url" value="https://llm.example.com/v1" aria-describedby="p-compat-err">
+        <span class="err" id="p-compat-err" hidden>Only https: URLs are allowed, and not this site's own address.</span>
+      </div>
+      <button type="button">Add OpenAI-compatible provider</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Keys</legend>
+      <p class="hint" style="margin-top:0">One field for each secret your configuration names (<code>api_key_env</code> and other <code>*_env</code> keys). Keys are kept in this browser and sent with each request. They are never part of the TOML export.</p>
+      <div class="field">
+        <label for="k-openai">OPENAI_API_KEY <span class="badge">providers.openai</span></label>
+        <div class="row"><input id="k-openai" type="password" autocomplete="off" spellcheck="false"><button type="button" aria-controls="k-openai" aria-pressed="false" data-reveal>Show</button></div>
+      </div>
+      <div class="field">
+        <label for="k-anth">ANTHROPIC_API_KEY <span class="badge">providers.anthropic</span></label>
+        <div class="row"><input id="k-anth" type="password" autocomplete="off" spellcheck="false"><button type="button" aria-controls="k-anth" aria-pressed="false" data-reveal>Show</button></div>
+      </div>
+    </fieldset>
+
+    <details>
+      <summary>MCP servers</summary>
+      <div>
+        <div class="field">
+          <label for="mcp-1">files (<code>mcp.servers.files</code>)</label>
+          <input id="mcp-1" value="command = npx @mcp/files" class="off" aria-describedby="mcp-1-err">
+          <span class="err" id="mcp-1-err" hidden>Stdio MCP servers start a process, which Workers cannot do. Use a Streamable-HTTP server URL.</span>
+        </div>
+        <button type="button">Add Streamable-HTTP server</button>
+      </div>
+    </details>
+    <details><summary>Sub-agents (A2A)</summary><div><button type="button">Add sub-agent URL</button></div></details>
+    <details>
+      <summary>Limits</summary>
+      <div>
+        <div class="field"><label for="lim-iter">max_iterations</label><input id="lim-iter" inputmode="numeric" value="0" aria-describedby="lim-iter-err"><span class="err" id="lim-iter-err" hidden>Must be an integer of at least 1.</span></div>
+        <div class="field"><label for="lim-rpm">max_requests_per_minute</label><input id="lim-rpm" inputmode="numeric" value="120" aria-describedby="lim-rpm-hint"><span class="hint" id="lim-rpm-hint">This site may allow fewer; its own limit always applies.</span></div>
+      </div>
+    </details>
+    <details><summary>Compaction</summary><div><p class="hint">Fields generated from the configuration schema.</p></div></details>
+    <details><summary>Inbox triage</summary><div><p class="hint">Fields generated from the configuration schema.</p></div></details>
+    <details><summary>Speech</summary><div><p class="hint">Fields generated from the configuration schema.</p></div></details>
+    <details>
+      <summary>Not available on this deployment</summary>
+      <div><p class="hint">Temporal durable modes, stdio MCP servers, file paths (data_dir, log_file, skills and plugin directories), OTLP and Langfuse export, and server listener settings. Setting one is refused by name.</p></div>
+    </details>
+  </section>
+
+  <section id="panel-toml" role="tabpanel" aria-labelledby="tab-toml" hidden>
+    <div class="field">
+      <label for="toml">config.toml (same format as <code>~/.yaah/config.toml</code>, without keys)</label>
+      <textarea id="toml" spellcheck="false">composition = "workers"
+
+[model]
+llm = "anthropic/claude-sonnet-5-5"
+effort = "medium"
+
+[providers.anthropic]
+api_key_env = "ANTHROPIC_API_KEY"
+
+[providers.my-proxy]
+type = "openai-compatible"
+base_url = "https://llm.example.com/v1"
+api_key_env = "PROXY_KEY"
+</textarea>
+    </div>
+    <div class="row"><button type="button">Copy</button><button type="button">Download config.toml</button></div>
+  </section>
+
+  <div class="actions">
+    <button type="button" class="danger" id="forget">Forget settings</button>
+    <div class="row"><button type="button">Cancel</button><button type="button" class="primary" id="save">Save</button></div>
+  </div>
+</main>
+
+<dialog id="forget-dialog" aria-labelledby="forget-title">
+  <h2 id="forget-title">Forget settings?</h2>
+  <p>This removes your configuration and keys from this browser. Your conversations stay on the server.</p>
+  <div class="row" style="justify-content:flex-end"><button type="button" data-close>Cancel</button><button type="button" class="danger" data-close>Forget</button></div>
+</dialog>
+
+<dialog id="token-dialog" aria-labelledby="token-title">
+  <h2 id="token-title">Access token required</h2>
+  <p class="hint">The operator of this deployment requires a token. It is kept for this browser session only.</p>
+  <form method="dialog">
+    <div class="field"><label for="token">Access token</label><input id="token" type="password" autocomplete="off" required></div>
+    <p class="err" id="token-err" hidden>That token was not accepted.</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" data-close>Cancel</button><button class="primary">Continue</button></div>
+  </form>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function select(tab){tabs.forEach(t=>{const on=t===tab;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;$('#'+t.getAttribute('aria-controls')).hidden=!on});tab.focus()}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>select(t));t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length])}})});
+document.querySelectorAll('[data-reveal]').forEach(b=>b.addEventListener('click',()=>{const i=$('#'+b.getAttribute('aria-controls'));const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-pressed',show)}));
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+$('#forget').addEventListener('click',()=>$('#forget-dialog').showModal());
+const errFields=[['p-compat-url','p-compat-err'],['mcp-1','mcp-1-err'],['lim-iter','lim-iter-err']];
+function state(s){
+  $('#first-notice').hidden=s!=='first';$('#saved-notice').hidden=s!=='saved';$('#error-summary').hidden=s!=='errors';
+  errFields.forEach(([f,e])=>{$('#'+f).setAttribute('aria-invalid',s==='errors');$('#'+e).hidden=s!=='errors'});
+  if(s==='errors'){document.querySelectorAll('details').forEach(d=>{if(d.querySelector('[aria-invalid=true]'))d.open=true});select(tabs[0]);$('#error-summary').focus()}
+  if(s==='saved')$('#title').focus();
+  if(s==='token'){$('#token-dialog').showModal();$('#token').focus()}
+}
+document.querySelectorAll('[data-state]').forEach(b=>b.addEventListener('click',()=>state(b.dataset.state)));
+$('#save').addEventListener('click',()=>state('errors'));
+$('#error-summary').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const f=$(a.getAttribute('href'));f.closest('details')&&(f.closest('details').open=true);f.focus()});
+state('first');
+</script>
+</body>
+</html>

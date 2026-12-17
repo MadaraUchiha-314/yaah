@@ -1,0 +1,58 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yaah",
+  "main": "src/workers/worker.ts",
+  "compatibility_date": "2026-12-10",
+  // Not populating `process.env`: a user's `api_key_env` must not read the Worker's own
+  // variables or secrets, which `readCredential` would otherwise fall back to.
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_do_not_populate_process_env"],
+  "build": {
+    "command": "bun run build:worker",
+  },
+  // The composition `build:worker` resolved; `src/workers/composition.d.ts` types it.
+  "alias": {
+    "yaah-workers-composition": "./dist/worker/composition.js",
+    // Node-only modules a plugin imports lazily, kept out of the bundle (see the stub).
+    "./temporal/index.ts": "./src/workers/node-only.ts",
+  },
+  "assets": {
+    "directory": "dist/worker/assets",
+    "binding": "ASSETS",
+    // The Worker sees the API paths before the assets do.
+    "run_worker_first": ["/a2a", "/a2a/*", "/.well-known/*"],
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SESSIONS", "class_name": "SessionObject" },
+      { "name": "ADMISSION", "class_name": "AdmissionObject" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SessionObject", "AdmissionObject"] }],
+  "vars": {
+    // The prefix of every object name, so a Preview never opens a production object.
+    "YAAH_STORE": "production",
+    // The operator's abuse limits; the defaults of the server build. A user cannot raise them.
+    "YAAH_MAX_OPEN_TASKS_PER_CALLER": "20",
+    "YAAH_MAX_REQUESTS_PER_MINUTE": "120",
+  },
+  "observability": {
+    "enabled": true,
+    // Invocation logs record request headers, and the key headers must never be logged.
+    "logs": { "enabled": true, "invocation_logs": false },
+  },
+  // Previews inherit no bindings or vars, so both are declared again. Observability falls
+  // back to the top-level block.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        { "name": "SESSIONS", "class_name": "SessionObject" },
+        { "name": "ADMISSION", "class_name": "AdmissionObject" },
+      ],
+    },
+    "vars": {
+      "YAAH_STORE": "preview",
+      "YAAH_MAX_OPEN_TASKS_PER_CALLER": "20",
+      "YAAH_MAX_REQUESTS_PER_MINUTE": "120",
+    },
+  },
+}

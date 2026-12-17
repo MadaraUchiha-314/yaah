@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
 const config: PlaywrightTestConfig = defineConfig({
   testDir: 'test/e2e',
   testMatch: '**/*.spec.ts',
+  // The workers build's specs run against `wrangler dev`: `playwright.workers.config.ts`.
+  testIgnore: '**/web-workers*.spec.ts',
   outputDir: 'test-results',
   globalSetup: './test/e2e/global-setup.ts',
   fullyParallel: true,

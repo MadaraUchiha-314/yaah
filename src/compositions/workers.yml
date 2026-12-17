@@ -1,0 +1,41 @@
+# Root composition of the Cloudflare Workers build: the harness in a Durable Object, one
+# per browser key. `bun run build:worker` resolves this file, includes and all, into a
+# static list of plugin modules, and fails — naming the entry — if one of them does not
+# list the `workers` runtime.
+#
+# It is browser.yml with three entries changed: `core`, `harness-target` and the logger.
+
+# Replaces shared/core.yml's system-prompt: the same prompt entities, from the bundle.
+- id: system-prompt
+  name: ../browser/plugins/prompts.ts
+# Replaces the browser's in-memory core: the five stores on the session object's SQLite.
+# It waits for the `objectStorage` service, which the session object provides (task 9).
+- id: core
+  name: ../workers/plugins/core.ts
+- id: models-layer
+  name: '@cordisjs/include'
+  config:
+    path: ./shared/models.yml
+- id: app-layer
+  name: '@cordisjs/include'
+  config:
+    path: ./shared/app.yml
+# Replaces server.yml's o11y: structured JSON lines to the console, through the redactor.
+- id: o11y
+  name: ../workers/plugins/console-logger.ts
+# The session object's A2A adapter reaches the request handler through this target.
+# The session object sets `baseUrl` to the Worker's public origin, known only from the
+# request, so the agent card states it.
+- id: harness-target
+  name: ../browser/plugins/target.ts
+- id: commands
+  name: ../harness/commands/index.ts
+- id: a2a-agents
+  name: ../harness/a2a/index.ts
+# Streamable HTTP servers only: the stdio transport starts a child process.
+- id: tools-mcp
+  name: ../harness/tools/mcp/index.ts
+- id: channels
+  name: ../harness/channels/index.ts
+- id: hooks
+  name: ../harness/hooks/index.ts

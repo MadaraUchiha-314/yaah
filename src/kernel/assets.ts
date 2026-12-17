@@ -12,7 +12,8 @@ const ROOT = new URL('../', import.meta.url);
 
 /** The absolute path of a shipped asset, e.g. `assetPath('prompts', 'system.md')`. */
 export function assetPath(...segments: readonly string[]): string {
-  return fileURLToPath(new URL(segments.join('/'), ROOT));
+  // `.href`: the Workers typecheck has two `URL` types, and a string satisfies both.
+  return fileURLToPath(new URL(segments.join('/'), ROOT).href);
 }
 
 /** Whether a shipped asset exists. */
