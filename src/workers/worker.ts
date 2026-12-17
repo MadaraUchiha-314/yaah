@@ -1,9 +1,13 @@
 /**
  * The Worker of the Cloudflare build: the front. Paths outside the API are the web chat,
- * served from the assets binding. The API paths and both Durable Object classes are
- * placeholders that later tasks fill.
+ * served from the assets binding. The API paths and the session object are placeholders
+ * that later tasks fill.
  */
 import { DurableObject } from 'cloudflare:workers';
+
+import type { AdmissionObject } from './admission.ts';
+
+export { AdmissionObject } from './admission.ts';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -20,9 +24,6 @@ const isApi = (path: string): boolean =>
 
 /** One per browser key: runs the harness. A stub until the session task. */
 export class SessionObject extends DurableObject<Env> {}
-
-/** One per client address: counts open tasks and requests. A stub until the admission task. */
-export class AdmissionObject extends DurableObject<Env> {}
 
 const worker: ExportedHandler<Env> = {
   fetch(request, env) {

@@ -43,6 +43,7 @@
     "test/**/*.tsx",
     "test/e2e/web*.ts",
     "src/workers/worker.ts",
+    "src/workers/admission.ts",
     "src/workers/env.d.ts",
     "test/workers"
   ]
