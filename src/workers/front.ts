@@ -61,17 +61,27 @@ const ALLOWED_HEADERS = `${CORS_HEADERS}, Authorization, X-Yaah-Browser, X-Yaah-
 /** The name of the object that serves the card of a caller without settings. */
 const cardObject = (store: string): string => `${store}:card`;
 
-/** An operator limit from a Worker variable; one that is not a number sets no limit. */
-function operatorLimit(value: string): number {
+/**
+ * An operator limit from a Worker variable. One that is not a positive number keeps the
+ * checked-in default: a mistyped variable must not lift the limit.
+ */
+function operatorLimit(value: string | undefined, fallback: number): number {
   const limit = Number(value);
-  return Number.isFinite(limit) ? limit : Number.POSITIVE_INFINITY;
+  return Number.isFinite(limit) && limit > 0 ? limit : fallback;
 }
 
 /** The operator's abuse limits, from the Worker's variables. */
 export function operatorLimits(env: Env): OperatorLimits {
+  const { limits } = defaultConfig();
   return {
-    maxOpenTasksPerCaller: operatorLimit(env.YAAH_MAX_OPEN_TASKS_PER_CALLER),
-    maxRequestsPerMinute: operatorLimit(env.YAAH_MAX_REQUESTS_PER_MINUTE),
+    maxOpenTasksPerCaller: operatorLimit(
+      env.YAAH_MAX_OPEN_TASKS_PER_CALLER,
+      limits.maxOpenTasksPerCaller,
+    ),
+    maxRequestsPerMinute: operatorLimit(
+      env.YAAH_MAX_REQUESTS_PER_MINUTE,
+      limits.maxRequestsPerMinute,
+    ),
   };
 }
 

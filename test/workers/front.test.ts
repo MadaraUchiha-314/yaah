@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 
 import type { Browser } from './support.ts';
@@ -121,5 +122,37 @@ describe('the Worker front', () => {
     expect(await errorOf(await frontRpc(browser, 'GetTask', { id }, preview))).toBeDefined();
     const production = await resultOf(await frontRpc(browser, 'GetTask', { id }));
     expect(production['id']).toBe(id);
+  });
+});
+
+describe('operator limits', () => {
+  /**
+   * Feature: Cloudflare Workers build
+   * Scenario: a mistyped operator limit keeps the default limit
+   *   Given the Worker variables set a limit to a value that is not a positive number
+   *   When the front reads the operator's limits
+   *   Then each such limit is the checked-in default, never no limit at all
+   * Requirement: docs/specs/issue-14/requirements.md R6.6
+   */
+  test('a mistyped operator limit keeps the default limit', async () => {
+    const { operatorLimits } = await import('../../src/workers/front.ts');
+    const { defaultConfig } = await import('../../src/kernel/config.ts');
+    const { limits } = defaultConfig();
+    const read = operatorLimits({
+      ...env,
+      YAAH_MAX_OPEN_TASKS_PER_CALLER: 'twenty',
+      YAAH_MAX_REQUESTS_PER_MINUTE: '0',
+    });
+    expect(read).toEqual({
+      maxOpenTasksPerCaller: limits.maxOpenTasksPerCaller,
+      maxRequestsPerMinute: limits.maxRequestsPerMinute,
+    });
+    expect(
+      operatorLimits({
+        ...env,
+        YAAH_MAX_OPEN_TASKS_PER_CALLER: '3',
+        YAAH_MAX_REQUESTS_PER_MINUTE: '7',
+      }),
+    ).toEqual({ maxOpenTasksPerCaller: 3, maxRequestsPerMinute: 7 });
   });
 });

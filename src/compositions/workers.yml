@@ -24,8 +24,8 @@
 - id: o11y
   name: ../workers/plugins/console-logger.ts
 # The session object's A2A adapter reaches the request handler through this target.
-# TODO(issue-14 task 9): the session object sets `baseUrl` to the Worker's public origin,
-# which is known only from the request, so the agent card states it.
+# The session object sets `baseUrl` to the Worker's public origin, known only from the
+# request, so the agent card states it.
 - id: harness-target
   name: ../browser/plugins/target.ts
 - id: commands
