@@ -41,6 +41,28 @@ const lookup = defineTool({
 
 describe('harness session', () => {
   /**
+   * Feature: Workers build
+   * Scenario: A surface sends every request through the fetch it was given
+   *   Given a surface connected with its own fetch, as the web chat on Workers is
+   *   When it reads the card and sends a message
+   *   Then both went through that fetch
+   * Requirement: docs/specs/issue-14/requirements.md R5.5
+   */
+  test('A surface sends every request through the fetch it was given', async () => {
+    running = await startHarness({ turns: [say('Hello.')] });
+    const urls: string[] = [];
+    const session = await HarnessSession.connect(running.url, {
+      fetch: (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+        urls.push(input instanceof Request ? input.url : String(input));
+        return fetch(input, init);
+      },
+    });
+    await last(session.send({ text: 'Hi' }));
+    expect(urls.some((url) => url.endsWith('/.well-known/agent-card.json'))).toBe(true);
+    expect(urls.length).toBeGreaterThan(1);
+  });
+
+  /**
    * Feature: Surfaces and renderers
    * Scenario: A surface sees a turn as a growing transcript
    *   Given a surface connected to a harness through the session

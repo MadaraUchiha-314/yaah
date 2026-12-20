@@ -64,6 +64,19 @@ describe('createTransport', () => {
     expect(await createTransport(http)).toBeInstanceOf(StreamableHTTPClientTransport);
   });
 
+  test("an http server's transport calls out through the fetch it is given", async () => {
+    const urls: string[] = [];
+    const fetch = (url: string | URL): Promise<Response> => {
+      urls.push(String(url));
+      return Promise.resolve(new Response('no', { status: 500 }));
+    };
+    const transport = await createTransport(http, {}, fetch);
+    await transport.start();
+    await failure(transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' }));
+    await transport.close();
+    expect(urls).toEqual([http.url ?? '']);
+  });
+
   test('a stdio server without a command is a configuration error', async () => {
     const error = await failure(createTransport({ ...stdio, command: undefined }));
     expect(error).toBeInstanceOf(McpConfigError);

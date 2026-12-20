@@ -1,10 +1,10 @@
 /**
  * The logger: one JSON object per line, the same in development and in production.
  * Every record passes through the redactor before it is written.
+ *
+ * No Node import here: the workers build's console logger uses it too. The Node writers
+ * are in `writers.ts`.
  */
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-
 import type { Json, JsonObject } from '../../kernel/json.ts';
 import type { Redactor } from '../../kernel/redactor.ts';
 
@@ -78,17 +78,4 @@ export class Logger {
 
 function isPlainObject(value: Json): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A writer appending to `path`, created (with its directory) readable by the owner only. */
-export function fileWriter(path: string): (line: string) => void {
-  mkdirSync(dirname(path), { recursive: true });
-  return (line: string): void => {
-    appendFileSync(path, line, { mode: 0o600 });
-  };
-}
-
-/** A writer to standard error. */
-export function stderrWriter(line: string): void {
-  process.stderr.write(line);
 }

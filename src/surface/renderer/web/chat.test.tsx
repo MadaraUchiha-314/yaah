@@ -368,6 +368,37 @@ describe('App', () => {
     });
   });
 
+  /**
+   * Feature: Workers build
+   * Scenario: On Workers the chat, and a failed connection, offer the settings
+   * Requirement: docs/specs/issue-14/requirements.md R5.1
+   */
+  test('with settings to open, the chat and a failed connection offer them', async () => {
+    const opened: string[] = [];
+    const onSettings = (): void => {
+      opened.push('settings');
+    };
+    const settingsButton = (container: HTMLElement): HTMLElement => {
+      const found = [...container.querySelectorAll('button')].find(
+        (element) => element.textContent === t('web.settings.open'),
+      );
+      if (found === undefined) {
+        throw new Error('no Settings button');
+      }
+      return found;
+    };
+    const ready = render(
+      <App connect={() => Promise.resolve(fakeSession())} onSettings={onSettings} />,
+    );
+    fireEvent.click(await waitFor(() => settingsButton(ready.container)));
+    ready.unmount();
+    const failed = render(
+      <App connect={() => Promise.reject(new Error('refused'))} onSettings={onSettings} />,
+    );
+    fireEvent.click(await waitFor(() => settingsButton(failed.container)));
+    expect(opened).toEqual(['settings', 'settings']);
+  });
+
   test('a page closed while connecting does nothing when the connection arrives', async () => {
     const opened = gate();
     const connect = async (): Promise<ChatSession> => {

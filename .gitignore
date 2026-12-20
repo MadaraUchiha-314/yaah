@@ -152,3 +152,6 @@ vite.config.ts.timestamp-*
 # Playwright
 test-results/
 playwright-report/
+
+# Wrangler local state
+.wrangler/

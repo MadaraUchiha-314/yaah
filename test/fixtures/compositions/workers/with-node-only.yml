@@ -1,0 +1,6 @@
+# A workers composition that names a plugin which needs Node: the o11y plugin, in the
+# place the console logger takes in workers.yml.
+- id: prompts
+  name: ../../../../src/browser/plugins/prompts.ts
+- id: o11y
+  name: ../../../../src/app/o11y/index.ts

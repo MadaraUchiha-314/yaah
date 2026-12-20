@@ -41,6 +41,13 @@
     "src/browser/page",
     "test/web",
     "test/**/*.tsx",
-    "test/e2e/web*.ts"
+    "test/e2e/web*.ts",
+    "src/workers/worker.ts",
+    "src/workers/admission.ts",
+    "src/workers/session.ts",
+    "src/workers/front.ts",
+    "src/workers/composition.d.ts",
+    "src/workers/env.d.ts",
+    "test/workers"
   ]
 }

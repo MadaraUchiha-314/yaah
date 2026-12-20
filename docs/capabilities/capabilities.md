@@ -19,3 +19,4 @@ it. Affected docs are updated **in the same PR** as the work item that changes b
 | [User interfaces: the terminal chat and the web chat](user-interfaces.md) | Two chats that talk to a harness the way any A2A client does, and can share a task.  |
 | [Images, audio and voice](modalities-and-voice.md)                        | Show the agent a picture, or talk to it.                                             |
 | [The browser build](browser-build.md)                                     | The whole harness in a browser tab, with no yaah server.                             |
+| [The workers build](workers-build.md)                                     | One Cloudflare Worker; each user's settings and keys stay in their browser.          |

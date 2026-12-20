@@ -58,9 +58,30 @@ flowchart LR
 | `src/app`          | The service around the agent: the HTTP listener, the A2A request handling, the inbox, durable execution, observability.                                                              |
 | `src/surface`      | Clients. A `HarnessSession` talks A2A through the official SDK client and folds what it receives into a `TaskView`; a renderer draws that view. Nothing here imports from `src/app`. |
 | `src/cli`          | The `yaah` command. It calls the same `loadConfig` and `createHarness` the package exports.                                                                                          |
-| `src/compositions` | The shipped builds (`cli.yml`, `server.yml`) and the layers they share.                                                                                                              |
+| `src/compositions` | The shipped builds (`cli.yml`, `server.yml`, `browser.yml`, `workers.yml`) and the layers they share.                                                                                |
+| `src/browser`      | The browser build: `createBrowserHarness`, the in-memory transport, and the build-time composition resolver the workers build shares.                                                |
+| `src/workers`      | The workers build: the Worker's front, the session and admission Durable Objects, the HTTP adapter, the settings headers and rules, the guarded fetch. See [workers.md](workers.md). |
 | `src/testing`      | Contract suites an implementation of a yaah interface must pass, and a scripted model.                                                                                               |
 | `specs/`           | Generated, checked-in contracts: the configuration schema, the A2A extension schemas, the package's export list. A contract test fails when source and file differ.                  |
+
+## Builds
+
+One harness, four builds. Each is a composition of the same plugins; a build swaps only
+the plugins that depend on where it runs.
+
+| Build     | Composition   | Runs on                                        | Tasks kept in                          | Reached over                             |
+| --------- | ------------- | ---------------------------------------------- | -------------------------------------- | ---------------------------------------- |
+| `cli`     | `cli.yml`     | Node or Bun, with the terminal chat            | a SQLite file, or Temporal             | HTTP on loopback                         |
+| `server`  | `server.yml`  | Node or Bun                                    | a SQLite file, or Temporal             | HTTP (A2A) and the web chat              |
+| `browser` | `browser.yml` | a browser tab (`bun run build:browser`)        | memory, for the tab's lifetime         | an in-memory A2A transport               |
+| `workers` | `workers.yml` | one Cloudflare Worker (`bun run build:worker`) | a Durable Object's SQLite, per browser | HTTPS (A2A) and the web chat, one origin |
+
+The browser and workers builds are resolved at build time into a static list of plugin
+modules. A plugin declares the runtimes it supports (`export const runtime`), so a
+composition that names a Node-only plugin fails the build, naming the entry and the
+module. The workers build runs the harness the way the browser build does, inside a
+Durable Object, with the user's settings sent from the browser on each request. Its
+design is in [workers.md](workers.md).
 
 ## One request
 
@@ -132,7 +153,8 @@ the `Redactor`.
 ## Security posture
 
 The A2A API has no authentication in this version
-([decision-012](../decisions/decision-012.md)). The listener binds loopback by default,
+([decision-012](../decisions/decision-012.md)). On the workers build an operator can require an
+access token; see [workers.md](workers.md#security). The listener binds loopback by default,
 rejects foreign browser origins and any `Host` that is not its own (DNS rebinding), and limits body size, parts, open tasks and request rate
 per caller. The harness never fetches a URL it was given at run time: agent cards and MCP
 servers come from the operator's configuration only. The threat model and the test for

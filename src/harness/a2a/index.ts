@@ -29,6 +29,8 @@ declare module 'cordis' {
 export interface SubAgentsConfig {
   /** Milliseconds between attempts to reach an agent that was unreachable. */
   readonly retryMs?: number;
+  /** Replaces the global `fetch` for every remote agent. */
+  readonly fetch?: typeof fetch | undefined;
 }
 
 export const name = 'a2a-agents';
@@ -107,6 +109,7 @@ export function apply(ctx: Context, config: SubAgentsConfig | undefined): void {
         id: declared.id,
         url: declared.cardUrl,
         allowedHosts: settings.a2a.allowedHosts,
+        fetch: config?.fetch,
       });
       if (!stopped) {
         registerEntity(ctx, agent);

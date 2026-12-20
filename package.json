@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "bun run build.ts && bun run build:web",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p test/workers",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --fix",
     "format": "oxfmt",
@@ -45,9 +45,12 @@
     "build:web": "vite build",
     "build:browser": "bun run scripts/build-browser.ts",
     "test:e2e": "playwright test",
+    "test:e2e:workers": "playwright test -c playwright.workers.config.ts",
     "test:live": "bun --config=bunfig.plain.toml test test/live",
     "demo:up": "bun run scripts/demo/harness.ts",
-    "demo:record": "bun run build:web && playwright test -c playwright.demo.config.ts"
+    "demo:record": "bun run build:web && playwright test -c playwright.demo.config.ts",
+    "test:workers": "bun run build:worker && vitest run --config vitest.workers.config.ts",
+    "build:worker": "bun run scripts/build-worker.ts"
   },
   "dependencies": {
     "@a2a-js/sdk": "1.3.0",
@@ -85,6 +88,8 @@
     "@a2ui/react": "0.15.0",
     "@axe-core/playwright": "^4.14.0",
     "@base-ui/react": "^1.9.0",
+    "@cloudflare/vitest-plugin": "1.12.1",
+    "@cloudflare/workers-types": "5.20261210.1",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@happy-dom/global-registrator": "^21.0.4",
@@ -114,7 +119,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",
     "vite": "^8.3.8",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "wrangler": "4.175.0"
   },
   "engines": {
     "bun": ">=1.4.0"

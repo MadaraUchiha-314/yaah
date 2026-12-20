@@ -5,7 +5,7 @@
  * is started with the environment variables its configuration names and nothing else of
  * the harness's environment, so it cannot read the harness's API keys.
  */
-import type { Transport } from '@modelcontextprotocol/client';
+import type { FetchLike, Transport } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 import type { McpServerConfig } from '../../../kernel/config-types.ts';
@@ -75,16 +75,20 @@ function httpUrl(server: McpServerConfig): URL {
  * The stdio transport is imported only when a stdio server is configured, so a build
  * without child processes (the browser) never loads it.
  *
+ * `fetch` replaces the global `fetch` of an http server's transport.
+ *
  * @throws McpConfigError when a stdio server has no command, or an http server has no
  *   `http:` / `https:` URL.
  */
 export async function createTransport(
   server: McpServerConfig,
   launch: McpLaunch = {},
+  fetch?: FetchLike,
 ): Promise<Transport> {
   if (server.transport === 'http') {
     return new StreamableHTTPClientTransport(httpUrl(server), {
       redirectPolicy: 'same-origin',
+      ...(fetch === undefined ? {} : { fetch }),
       ...(launch.headers === undefined ? {} : { requestInit: { headers: { ...launch.headers } } }),
     });
   }

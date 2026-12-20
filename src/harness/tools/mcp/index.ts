@@ -7,6 +7,7 @@
  * and the connection is retried with exponential backoff. Disposing the plugin closes
  * every connection and removes every tool it registered.
  */
+import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Context } from 'cordis';
 
 import type { McpServerConfig } from '../../../kernel/config-types.ts';
@@ -76,6 +77,8 @@ export interface McpPluginConfig {
    * for a tool call, so that the harness's limit is the one that applies.
    */
   readonly requestTimeoutMs?: number;
+  /** Replaces the global `fetch` of every http server's transport. */
+  readonly fetch?: FetchLike | undefined;
 }
 
 const DEFAULT_STARTUP_WAIT_MS = 5000;
@@ -111,7 +114,7 @@ export async function apply(ctx: Context, config: McpPluginConfig = {}): Promise
       events: events(ctx),
       server,
       open: (entry: McpServerConfig): Promise<McpSession> =>
-        openSession(entry, { requestTimeoutMs, launch }),
+        openSession(entry, { requestTimeoutMs, launch, fetch: config.fetch }),
     });
   const connections = new Map<ServerConnection, string>(
     ctx.config.mcp.servers.map((server: McpServerConfig) => [connect(server), server.id]),

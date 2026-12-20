@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
 import { Redactor } from '../../kernel/redactor.ts';
-import { Logger, fileWriter, stderrWriter } from './logger.ts';
+import { Logger } from './logger.ts';
+import { fileWriter, stderrWriter } from './writers.ts';
 
 const NOW = (): Date => new Date('2026-01-02T03:04:05.000Z');
 

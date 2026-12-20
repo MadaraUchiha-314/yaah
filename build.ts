@@ -40,6 +40,10 @@ async function files(dir: string): Promise<string[]> {
 /** Copies one shipped file; returns whether it was one. */
 async function ship(source: string): Promise<boolean> {
   const target = join(OUT_DIR, source.slice('src/'.length));
+  // The Worker is built by `build:worker`, not shipped: its plugins are left out of dist/.
+  if (source === join('src', 'compositions', 'workers.yml')) {
+    return false;
+  }
   if (/\.ya?ml$/u.test(source)) {
     const text = await readFile(source, 'utf8');
     await mkdir(dirname(target), { recursive: true });

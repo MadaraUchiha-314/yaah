@@ -5,6 +5,9 @@ Index of architecture/process decisions for yaah. Each entry links a detailed re
 
 | #                      | Title                                                                    | Status   | Date       |
 | ---------------------- | ------------------------------------------------------------------------ | -------- | ---------- |
+| [015](decision-015.md) | Operator abuse limits on Workers that a user's settings cannot raise     | accepted | 2026-12-16 |
+| [014](decision-014.md) | On Workers, settings travel in request headers and are never stored      | accepted | 2026-12-16 |
+| [013](decision-013.md) | One Durable Object per browser key on the workers build                  | accepted | 2026-12-16 |
 | [012](decision-012.md) | No authentication on the A2A API in this work item                       | accepted | 2026-11-14 |
 | [011](decision-011.md) | Hooks are MCP tools named by a client extension                          | accepted | 2026-11-14 |
 | [010](decision-010.md) | The official A2UI renderer and basic catalog, themed                     | accepted | 2026-11-14 |
