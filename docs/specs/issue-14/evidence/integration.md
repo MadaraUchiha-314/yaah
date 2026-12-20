@@ -1,10 +1,10 @@
 # T2, T3, T8 — integration, contract and abuse-case tests on workerd
 
-Run on 2026-12-16 at commit 37af172 with `bun run test:workers` (vitest 5 with `@cloudflare/vitest-plugin`, local workerd, no Cloudflare account). The same step runs in CI ([run](https://github.com/MadaraUchiha-314/yaah/actions/runs/49945983341)).
+Run on 2026-12-16 at commit 37af172, and again on 2026-12-20 at 734d857 after the Content-Security-Policy was added, with `bun run test:workers` (vitest 5 with `@cloudflare/vitest-plugin`, local workerd, no Cloudflare account). The same step runs in CI ([run](https://github.com/MadaraUchiha-314/yaah/actions/runs/49945983341)).
 
 ```
  Test Files  8 passed (8)
-      Tests  47 passed (47)
+      Tests  48 passed (48)
 ```
 
 T3(a), the HTTP adapter's parity with the SDK's Express handlers, runs under bun: `bun test test/contract/http-adapter.test.ts` gives 14 pass, 0 fail.

@@ -169,7 +169,7 @@ Run on 2026-12-16 at commit 37af172 (macOS), with CI on Linux for 7d9e51a, the l
 | Activity | Command / procedure | Outcome | Evidence |
 |----------|--------------------|---------|----------|
 | T1, T12 | `bun run test:unit` | pass: 815 pass, 1 known macOS-only skills failure that passes on Linux CI; workers rules 87/87, settings 9/9, resolver 14/14 | [unit.md](evidence/unit.md) |
-| T2, T3, T8 | `bun run test:workers`; `bun test test/contract/http-adapter.test.ts` | pass: 47/47 on workerd; adapter parity 14/14 | [integration.md](evidence/integration.md) |
+| T2, T3, T8 | `bun run test:workers`; `bun test test/contract/http-adapter.test.ts` | pass: 48/48 on workerd (47 at 37af172, plus the CSP test at 734d857); adapter parity 14/14 | [integration.md](evidence/integration.md) |
 | T4, T5, T9 | `bun run test:e2e:workers` | pass: 9/9, axe clean light and dark; screenshots compared by eye with the prototype | [e2e.md](evidence/e2e.md), [ui/](evidence/ui/), [flow capture](evidence/ui/first-visit-flow.webm) |
 | T7 (size) | `npx wrangler deploy --dry-run --outdir dist/worker-dry` | pass: 766 KiB gzipped, under 3 MB (Free) and 10 MB (Paid) | [plan-limits.md](evidence/plan-limits.md) |
 | T10 | `bun run check`; `bun run build:browser`; `bun run test:e2e` in CI | pass: 1310 pass, 2 known macOS-only failures that pass on Linux CI; browser build OK; CI green | [regression.md](evidence/regression.md) |
