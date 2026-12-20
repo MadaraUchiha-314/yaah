@@ -34,6 +34,24 @@ command = "npx @mcp/files"
 max_iterations = 0
 `;
 
+/**
+ * Every test runs under the Content-Security-Policy that `build:worker` writes, and fails if
+ * the browser reports that it blocked anything: the page must work with that policy.
+ */
+const cspViolations = new WeakMap<Page, string[]>();
+test.beforeEach(({ page }) => {
+  const seen: string[] = [];
+  cspViolations.set(page, seen);
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) {
+      seen.push(message.text());
+    }
+  });
+});
+test.afterEach(({ page }) => {
+  expect(cspViolations.get(page) ?? []).toEqual([]);
+});
+
 /** The axe findings that fail the build: WCAG 2.1 A and AA rules, serious or critical. */
 async function blockingViolations(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
@@ -54,7 +72,9 @@ async function visit(page: Page, path = '/', token = true): Promise<void> {
       sessionStorage.setItem('yaah.access-token', value);
     }, E2E_ACCESS_TOKEN);
   }
-  await page.goto(path);
+  const response = await page.goto(path);
+  // The page under test runs under the policy the afterEach check relies on.
+  expect(response?.headers()['content-security-policy']).toContain("script-src 'self'");
 }
 
 const heading = (page: Page): Locator =>

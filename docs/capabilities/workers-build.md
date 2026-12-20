@@ -19,6 +19,7 @@
 - The Worker SHALL refuse every configuration setting that cannot apply on Workers, naming the key with `config.not-on-workers` (see [the list](#settings-a-worker-refuses)), and every URL setting that is not `https:` or is the Worker's own origin with `config.url-refused`.
 - The harness SHALL call out only through the guarded fetch: `https:` URLs that are not the Worker's own origin, every redirect hop checked again, at most 5 redirects.
 - No credential SHALL be stored in Cloudflare: not in object storage, task history, the agent card or a log. Workers invocation logs are off.
+- The web chat SHALL be served with a strict Content-Security-Policy (written by `build:worker` to the assets' `_headers` file): scripts and styles from its own origin only, no inline code or `eval`, connections only to its own Worker, no framing. Images and media also allow `data:`, `blob:` and `https:`. This guards the keys the browser keeps in `localStorage` against injected scripts.
 
 ### Settings headers
 

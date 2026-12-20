@@ -14,6 +14,7 @@ T3(a), the HTTP adapter's parity with the SDK's Express handlers, runs under bun
 | Row | Requirement | Scenario | File |
 |-----|-------------|----------|------|
 | T2 | R4.1 | the root path serves the web chat | `test/workers/assets.test.ts` |
+| T8 | R6.3 (PR #15 review) | the web chat is served with a strict Content-Security-Policy | `test/workers/assets.test.ts` |
 | T2 | R2.3, R2.4, R4.2 | a message streams a reply through the Worker | `test/workers/session.test.ts` |
 | T2 | R2.2 | the card lists the Worker's own origin | `session.test.ts`, `front.test.ts` |
 | T2 | R3.1–R3.3 | a task survives the session object being restarted | `session.test.ts` |
